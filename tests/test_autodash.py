@@ -80,6 +80,18 @@ class StoreAndScan(unittest.TestCase):
         v = self.store.vehicles()[0]
         self.assertEqual((v['status'], v['disposed']), ('other', '2014-05'))
 
+    def test_sale_ends_ownership(self):
+        v = self.store.save_vehicle({'name': 'Car A', 'status': 'owned'})
+        v = self.store.save_vehicle({'id': v['id'], 'status': 'owned', 'disposed': '2024-06-20'})   # as the form sends it
+        self.assertEqual(v['status'], 'sold')
+        w = self.store.save_vehicle({'name': 'Car B', 'status': 'owned'})
+        self.store.save_event({'vehicle_id': w['id'], 'kind': 'sale', 'date': '2025-05-01', 'title': 'Sold', 'cost': 4200, 'vendor': 'CarMax'})
+        w = self.store.vehicle(w['id'])
+        self.assertEqual((w['status'], w['disposed'], w['disposed_price'], w['disposed_to']), ('sold', '2025-05-01', 4200, 'CarMax'))
+        x = self.store.save_vehicle({'name': 'Car C', 'status': 'owned'})
+        self.store.save_event({'vehicle_id': x['id'], 'kind': 'sale', 'date': '2025-05', 'title': 'Vehicle removed (scrapped)', 'needs_review': 1})
+        self.assertEqual(self.store.vehicle(x['id'])['status'], 'owned')     # not until the record is checked
+
     def test_validation_and_trips(self):
         v = self.store.save_vehicle({'name': 'Test car', 'status': 'owned'})
         with self.assertRaises(ValidationError):

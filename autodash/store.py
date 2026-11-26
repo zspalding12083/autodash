@@ -155,6 +155,12 @@ class Store:
         v = _clean(VEHICLE_FIELDS, data)
         if 'status' in v and v['status'] not in STATUSES:
             raise ValidationError('status must be one of ' + ', '.join(STATUSES))
+        # a car with a date it was sold or got rid of is no longer owned
+        old = self.vehicle(data['id']) if data.get('id') else {}
+        disposed = v['disposed'] if 'disposed' in v else (old or {}).get('disposed')
+        status = v.get('status') or (old or {}).get('status') or 'owned'
+        if disposed and status == 'owned':
+            v['status'] = 'sold'
         with self.lock:
             vid = data.get('id')
             if vid:
@@ -229,10 +235,28 @@ class Store:
                 eid = cur.lastrowid
             if e.get('doc_id'):
                 self.db.execute('INSERT OR IGNORE INTO event_docs VALUES(?,?)', (eid, e['doc_id']))
+            ev = dict(self.db.execute('SELECT * FROM events WHERE id=?', (eid,)).fetchone())
+            if ev['kind'] == 'sale' and ev['vehicle_id'] and ev['date'] and not ev['needs_review']:
+                self._sold(ev)
             for did in data.get('docs') or []:
                 self.db.execute('INSERT OR IGNORE INTO event_docs VALUES(?,?)', (eid, int(did)))
             self.db.commit()
         return self.event(eid)
+
+    def _sold(self, ev):
+        """A checked sale record of a car still marked owned: it is now sold (or scrapped), on that date."""
+        v = self.vehicle(ev['vehicle_id'])
+        if not v or v['status'] != 'owned':
+            return
+        scrapped = any(w in (ev['title'] or '').lower() for w in ('scrap', 'crush', 'junk', 'removed'))
+        upd = {'status': 'scrapped' if scrapped else 'sold'}
+        if not v['disposed']:
+            upd['disposed'] = ev['date']
+        if ev['cost'] is not None and v['disposed_price'] is None:
+            upd['disposed_price'] = ev['cost']
+        if ev['vendor'] and not v['disposed_to']:
+            upd['disposed_to'] = ev['vendor']
+        self.db.execute(f'UPDATE vehicles SET {",".join(k + "=?" for k in upd)} WHERE id=?', (*upd.values(), v['id']))
 
     def delete_event(self, eid):
         with self.lock:

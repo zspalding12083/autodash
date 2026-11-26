@@ -779,6 +779,11 @@ function editCar(v){
     <label class="wide">Notes<textarea name="notes" rows="2">${esc(v.notes||'')}</textarea></label></form>
     <div class="row-actions">${v.id?'<button class="btn danger" data-act="delcar">Delete vehicle</button>':''}<span style="flex:1"></span><span class="small" id="vferr" style="color:var(--bad)"></span><button class="btn primary" data-act="savecar">Save</button></div>`;
 }
+function bindCarForm(){
+  // a date it was sold or got rid of means it is not owned any more
+  const f = $('#vf'); if(!f) return;
+  f.disposed.addEventListener('input', () => { if(f.disposed.value.trim() && f.status.value === 'owned') f.status.value = 'sold'; });
+}
 function openCar(id){
   const d = S.d, v = d.V[id], m = d.mileage[id] || {readings:[]};
   const evs = d.events.filter(e => e.vehicle_id === id);
@@ -897,8 +902,8 @@ document.addEventListener('click', async ev => {
       if(a === 'delev'){ if(confirm('Delete this record? Its documents stay.')){ await api(`/api/events/${S.editing.id}`, {method:'DELETE'}); dlg.close(); refresh(); } return; }
       if(a === 'savetrip') return saveTrip();
       if(a === 'deltrip'){ if(confirm('Delete this trip?')){ await api(`/api/trips/${S.editingTrip.id}`, {method:'DELETE'}); dlg.close(); refresh(); } return; }
-      if(a === 'newcar') return show('<h2>New vehicle</h2>', editCar(null));
-      if(a === 'editcar') return show(`<h2>${esc(car(+ds.car))}</h2>`, editCar(S.d.V[+ds.car]));
+      if(a === 'newcar'){ show('<h2>New vehicle</h2>', editCar(null)); return bindCarForm(); }
+      if(a === 'editcar'){ show(`<h2>${esc(car(+ds.car))}</h2>`, editCar(S.d.V[+ds.car])); return bindCarForm(); }
       if(a === 'savecar'){ const v = S.editingCar; try { await api(v.id ? `/api/vehicles/${v.id}` : '/api/vehicles', {method:'POST', body: formData($('#vf'))}); dlg.close(); refresh(); } catch(e){ $('#vferr').textContent = e.message; } return; }
       if(a === 'delcar'){ if(confirm('Delete this vehicle? Its records and documents stay, with no vehicle.')){ await api(`/api/vehicles/${S.editingCar.id}`, {method:'DELETE'}); dlg.close(); refresh(); } return; }
       if(a === 'savedoc'){ await api(`/api/documents/${ds.id}`, {method:'POST', body: formData($('#docf'))}); await load(); return openDoc(+ds.id); }
