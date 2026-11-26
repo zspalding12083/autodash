@@ -1,0 +1,23 @@
+[Unit]
+Description=Auto records dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# the account that owns the records folder (it is only read)
+User=__USER__
+WorkingDirectory=/opt/autodash
+Environment=PYTHONPATH=/opt/autodash
+ExecStart=/usr/bin/python3 -m autodash serve --db /var/lib/autodash/auto.db --records "__RECORDS__" --port __PORT__ --host 0.0.0.0 --title "__TITLE__"
+StateDirectory=autodash
+StateDirectoryMode=0700
+UMask=0077
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target

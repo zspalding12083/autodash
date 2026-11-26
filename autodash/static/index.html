@@ -1,0 +1,758 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>__TITLE__</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120' role='img' aria-labelledby='title'%3E%0A%3Ctitle id='title'%3EZS Tech favicon%3C/title%3E%0A%3Crect x='0' y='0' width='120' height='120' rx='25' fill='%230B1F3A'/%3E%3Cpath d='M16 88 L43 64 L54 74 L76 51 L104 83' fill='none' stroke='%23FFFFFF' stroke-width='9' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M76 13 L91 29 L76 45 L61 29 Z' fill='%23FFD60A'/%3E%0A%3C/svg%3E">
+<style>
+:root{
+  --bg:#f5f6f4;--panel:#fff;--ink:#1d2421;--ink2:#56605b;--ink3:#8a938e;--line:#e2e5e1;--line2:#eef0ed;
+  --accent:#256c6c;--accent-soft:#e3f0ef;--warn:#a5521b;--warn-soft:#fbeee4;--bad:#b3261e;--bad-soft:#fbe9e7;
+  --ok:#2f6b2f;--ok-soft:#e7f2e5;
+  --c-enc:#2f5f9e;--c-test:#7a4fa0;--c-proc:#b3261e;--c-med:#2f7a4a;--c-img:#9c6a12;--c-vax:#0e7c86;--c-fin:#6b6b6b;--c-life:#c2417a;
+  --shadow:0 1px 2px rgba(0,0,0,.05),0 2px 8px rgba(0,0,0,.04);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){
+  --bg:#141817;--panel:#1c2120;--ink:#e6ebe8;--ink2:#a9b3ae;--ink3:#77817c;--line:#2c3331;--line2:#232927;
+  --accent:#6fbdbb;--accent-soft:#1f3534;--warn:#e19a62;--warn-soft:#3a2a1e;--bad:#f08a80;--bad-soft:#3a201d;
+  --ok:#8fcf8a;--ok-soft:#1f3320;
+  --c-enc:#79a6e0;--c-test:#bb98dc;--c-proc:#f08a80;--c-med:#7fcf98;--c-img:#e0b45c;--c-vax:#5cc8d0;--c-fin:#a0a0a0;--c-life:#f08ab8;
+  --shadow:none;
+}}
+:root[data-theme=dark]{
+  --bg:#141817;--panel:#1c2120;--ink:#e6ebe8;--ink2:#a9b3ae;--ink3:#77817c;--line:#2c3331;--line2:#232927;
+  --accent:#6fbdbb;--accent-soft:#1f3534;--warn:#e19a62;--warn-soft:#3a2a1e;--bad:#f08a80;--bad-soft:#3a201d;
+  --ok:#8fcf8a;--ok-soft:#1f3320;
+  --c-enc:#79a6e0;--c-test:#bb98dc;--c-proc:#f08a80;--c-med:#7fcf98;--c-img:#e0b45c;--c-vax:#5cc8d0;--c-fin:#a0a0a0;--c-life:#f08ab8;
+  --shadow:none;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+a{color:var(--accent)}
+button,input,select,textarea{font:inherit;color:inherit}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--line)}
+.bar{max-width:1200px;margin:0 auto;padding:12px 16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.brand{font-weight:650;font-size:17px;white-space:nowrap}
+.brand small{display:block;font-weight:400;font-size:12px;color:var(--ink3)}
+#q{flex:1;min-width:200px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+#q:focus{outline:2px solid var(--accent);outline-offset:-1px}
+nav{max-width:1200px;margin:0 auto;padding:0 10px;display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
+nav button{border:0;background:none;padding:9px 11px;border-bottom:2px solid transparent;color:var(--ink2);cursor:pointer;white-space:nowrap}
+nav button.on{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+nav .sep{flex:1}
+nav .fin{color:var(--ink3)}
+.badge{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--warn-soft);color:var(--warn);font-size:11px;font-weight:600;text-align:center;margin-left:4px}
+main{max-width:1200px;margin:0 auto;padding:16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);padding:16px;margin-bottom:16px}
+h2{font-size:16px;margin:0 0 12px}
+h3{font-size:14px;margin:16px 0 8px;color:var(--ink2)}
+.muted{color:var(--ink3)}.small{font-size:13px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;box-shadow:var(--shadow)}
+.tile b{display:block;font-size:22px;font-weight:650}
+.tile span{color:var(--ink3);font-size:13px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:var(--panel);border-radius:16px;padding:4px 11px;cursor:pointer;font-size:13px;color:var(--ink2)}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--ink)}
+select.f{padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.tl-year{font-weight:650;font-size:13px;color:var(--ink3);margin:18px 0 6px;letter-spacing:.04em}
+.ev{display:grid;grid-template-columns:96px 12px 1fr;gap:10px;padding:8px 6px;border-radius:8px;cursor:pointer}
+.ev:hover{background:var(--line2)}
+.ev .d{color:var(--ink2);font-size:13px;font-variant-numeric:tabular-nums;padding-top:1px}
+.ev .dot{width:10px;height:10px;border-radius:50%;margin-top:5px}
+.ev .t{font-weight:550}
+.ev .s{color:var(--ink2);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:9px;background:var(--line2);color:var(--ink2);margin-left:6px;vertical-align:1px}
+.code{display:inline-block;font:12px ui-monospace,Menlo,Consolas,monospace;background:var(--line2);color:var(--ink2);border-radius:5px;padding:0 5px;margin:1px 4px 1px 0;white-space:nowrap}
+.hint{font-size:11.5px;color:var(--ink3)}
+.prog{height:6px;background:var(--line2);border-radius:3px;margin-top:6px;overflow:hidden}.prog div{height:100%;background:var(--accent);width:0;transition:width .3s}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.choices button{text-align:left;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);cursor:pointer}
+.choices button:hover{border-color:var(--accent)}.choices b{display:block;font-size:15px;margin-bottom:3px}
+fieldset{border:1px solid var(--line);border-radius:8px;margin:0;padding:8px 10px}fieldset label{display:inline-flex!important;flex-direction:row!important;align-items:center;gap:5px;margin:3px 12px 3px 0;font-size:13px!important;color:var(--ink)!important}
+.tag.bad{background:var(--bad-soft);color:var(--bad)}.tag.ok{background:var(--ok-soft);color:var(--ok)}.tag.warn{background:var(--warn-soft);color:var(--warn)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--ink2);font-size:12px;text-transform:uppercase;letter-spacing:.04em;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap;cursor:pointer;user-select:none}
+td{padding:8px;border-bottom:1px solid var(--line2);vertical-align:top}
+tr.click{cursor:pointer}tr.click:hover td{background:var(--line2)}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.nowrap{white-space:nowrap}
+.tablewrap{overflow-x:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel)}
+.card .t{font-weight:600}
+.spark{width:100%;height:70px;display:block}
+.hit{padding:10px 6px;border-bottom:1px solid var(--line2);cursor:pointer}.hit:hover{background:var(--line2)}
+.hit mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
+.btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn.danger{color:var(--bad)}
+dialog{border:0;border-radius:14px;padding:0;width:min(1000px,96vw);max-height:92vh;background:var(--panel);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.3)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:1}
+.dlg-h h2{margin:0}
+.dlg-b{padding:16px;overflow:auto;max-height:calc(92vh - 60px)}
+.docview{display:grid;grid-template-columns:1fr 320px;gap:16px}
+.docview iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:8px;background:#fff}
+.doctext .pgno{font:600 11px system-ui,sans-serif;color:var(--ink3);margin:10px 0 4px;border-top:1px solid var(--line);padding-top:6px}
+.doctext .pg.hl{background:var(--accent-soft);border-left:3px solid var(--accent);padding-left:6px;margin-left:-9px}
+.doctext{white-space:pre-wrap;font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);padding:10px;border-radius:8px;max-height:70vh;overflow:auto}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:14px;margin-bottom:12px}
+.kv div:nth-child(odd){color:var(--ink3)}
+form.edit{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px}
+form.edit label{display:flex;flex-direction:column;font-size:12px;color:var(--ink2);gap:3px}
+form.edit input,form.edit textarea,form.edit select{padding:7px 9px;border:1px solid var(--line);border-radius:7px;background:var(--bg)}
+form.edit .wide{grid-column:1/-1}
+.row-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}
+.empty{padding:30px;text-align:center;color:var(--ink3)}
+.fin-note{font-size:13px;color:var(--ink3);margin:-4px 0 12px}
+.tray{position:fixed;right:16px;bottom:16px;width:min(380px,calc(100vw - 32px));display:flex;flex-direction:column;gap:8px;z-index:50}
+.tray .item{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.15);font-size:14px}
+.tray .item .nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tray .item .st{color:var(--ink2);font-size:13px;margin-top:3px}
+.tray .item.ask{border-color:var(--warn,#c80)}
+.tray .item.err{border-color:var(--bad)}
+.tray .item .acts{display:flex;gap:8px;margin-top:6px}
+.drop{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;align-items:center;justify-content:center;z-index:60;color:#fff;font-size:22px;font-weight:600}
+.drop.on{display:flex}
+.drop div{border:3px dashed #fff;border-radius:18px;padding:40px 60px;text-align:center}
+.ask-box{background:var(--bg);border-left:4px solid var(--warn,#c80);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:14px}
+.ask-box ul{margin:6px 0 0 18px;padding:0}
+footer.disc{max-width:1200px;margin:24px auto 40px;padding:0 16px;font-size:12px;color:var(--ink3)}
+.review-nav{font-size:13px;color:var(--ink2);margin-bottom:8px}
+.mini{display:flex;align-items:center;gap:6px}
+.mini svg{display:block}
+details.panel summary{cursor:pointer;padding:2px 0}
+details.panel[open] summary{margin-bottom:10px}
+@media (max-width:760px){
+  .docview{grid-template-columns:1fr}
+  .ev{grid-template-columns:78px 10px 1fr}
+  .hide-sm{display:none}
+}
+.k-service{background:var(--c-enc)}.k-inspection{background:var(--c-vax)}.k-registration{background:var(--c-test)}
+.k-purchase{background:var(--c-med)}.k-sale{background:var(--c-img)}.k-title{background:var(--c-fin)}.k-loan{background:var(--c-fin)}
+.k-insurance{background:var(--c-life)}.k-accident{background:var(--c-proc)}.k-warranty{background:var(--c-fin)}.k-mileage{background:var(--ink3)}.k-other{background:var(--ink3)}.k-trip{background:var(--accent)}
+.cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.car{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel);cursor:pointer;box-shadow:var(--shadow)}
+.car:hover{border-color:var(--accent)}
+.car .t{font-weight:650;font-size:16px}
+.car .sub{color:var(--ink3);font-size:13px;margin:2px 0 8px}
+.car .kv{grid-template-columns:100px 1fr;font-size:13px;margin:0}
+.car.past{opacity:.8}
+.due{display:grid;grid-template-columns:100px 1fr auto;gap:10px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line2);cursor:pointer}
+.due:hover{background:var(--line2)}
+.due .w{font-weight:550}.due .n{color:var(--ink2);font-size:13px}
+.due .when{text-align:right;font-variant-numeric:tabular-nums;font-size:13px;white-space:nowrap}
+.chart{position:relative}
+.chart svg{width:100%;height:auto;display:block;overflow:visible}
+.chart .ax{font-size:11px;fill:var(--ink3)}
+.chart .grid{stroke:var(--line2);stroke-width:1}
+.chart .base{stroke:var(--line);stroke-width:1}
+.chart .bar{fill:var(--accent);pointer-events:none}
+.chart .hitbox{fill:transparent;cursor:default}
+.chart .hitbox:hover + .bar,.chart g.on .bar{opacity:.75}
+.chart .line{fill:none;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.chart .dot{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+.chart .tip{position:absolute;min-width:140px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.15);pointer-events:none;display:none;z-index:2}
+.chart .xh{stroke:var(--ink3);stroke-width:1;stroke-dasharray:3 3;visibility:hidden}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.doclist{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.doclist div{display:flex;gap:8px;align-items:center;justify-content:space-between;font-size:13px;border:1px solid var(--line2);border-radius:7px;padding:4px 8px}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:12px}
+.toolbar h2{margin:0}
+.rv{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:10px 6px;border-bottom:1px solid var(--line2)}
+.rv .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+td.money,th.money{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+tfoot td{font-weight:650;border-top:1px solid var(--line);border-bottom:0}
+@media (max-width:760px){.split{grid-template-columns:1fr}.due{grid-template-columns:80px 1fr}.due .when{grid-column:2;text-align:left}}
+@media print{header,footer,.btn,.filters{display:none!important}.panel{box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <div class="brand">__TITLE__<small id="span"></small></div>
+    <input id="q" type="search" placeholder="Search: a shop, oil change, a word in any document, a trip…" autocomplete="off">
+    <button class="btn primary" id="add" title="Add a service, inspection, registration or other record">＋ Record</button>
+    <button class="btn" id="addtrip" title="Log a work or personal trip">＋ Trip</button>
+    <button class="btn" id="rescan" title="Read the records folder again for new files">⟳ Rescan</button>
+    <button class="btn" id="prefs" title="Intervals, mileage rates, backup">⚙</button>
+    <button class="btn" id="theme" title="Light / dark">◐</button>
+  </div>
+  <nav id="tabs"></nav>
+</header>
+<main id="main"><div class="empty">Loading…</div></main>
+<footer class="disc">Dates, kinds and amounts are guessed from file names and any text in the documents, and can be wrong: the original document is the record. Due dates are estimates from your intervals; check the sticker. A ZS Tech (Zachary Spalding Technology Services) project.</footer>
+<dialog id="dlg"><div class="dlg-h"><div id="dlg-title"></div><button class="btn" id="dlg-close">Close</button></div><div class="dlg-b" id="dlg-body"></div></dialog>
+
+<script>
+'use strict';
+const TABS = [['overview','Overview'],['timeline','Timeline'],['service','Service'],['inspreg','Inspection & registration'],
+  ['ownership','Purchases & sales'],['trips','Trips'],['mileage','Mileage'],['documents','Documents'],['review','Needs review']];
+const S = {tab: (location.hash||'#overview').slice(1), d: null, f: {}};
+const $ = s => document.querySelector(s);
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fdate = d => { if(!d) return ''; const [y,m,dd] = String(d).split('-'); return esc([dd&&+dd, m&&MON[+m-1], y].filter(Boolean).join(' ')); };
+const money = n => n == null || n === '' ? '' : '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
+const money0 = n => '$' + Math.round(n||0).toLocaleString();
+const mi = n => n == null || n === '' ? '' : Math.round(n).toLocaleString();
+const today = () => new Date().toISOString().slice(0,10);
+const toDate = d => { if(!d) return null; const p = String(d).split('-'); return new Date(+p[0], p[1]? +p[1]-1 : 6, p[2]? +p[2] : (p[1]?1:1)); };
+const days = d => Math.round((toDate(d) - toDate(today())) / 864e5);
+const SPEND_SKIP = new Set(['purchase','sale']);   // spending = running costs; the price paid is shown on its own
+
+async function api(path, opts={}){
+  const o = {headers:{}, ...opts};
+  if(o.body && typeof o.body !== 'string'){ o.body = JSON.stringify(o.body); o.headers['Content-Type'] = 'application/json'; }
+  const r = await fetch(path, o);
+  const j = r.headers.get('Content-Type')?.includes('json') ? await r.json() : await r.text();
+  if(!r.ok) throw new Error(j.error || r.statusText);
+  return j;
+}
+async function load(){
+  const d = await api('/api/summary');
+  d.V = Object.fromEntries(d.vehicles.map(v => [v.id, v]));
+  d.D = Object.fromEntries(d.documents.map(x => [x.id, x]));
+  d.E = Object.fromEntries(d.events.map(x => [x.id, x]));
+  S.d = d;
+  $('#span').textContent = `${d.vehicles.length} vehicles · ${d.events.length} records · ${d.documents.length} documents`;
+  return d;
+}
+const car = id => S.d.V[id]?.name || '';
+const kindName = k => k === 'trip' ? 'Trip' : (S.d.kinds[k] || k);
+const review = () => S.d.events.filter(e => e.needs_review);
+
+function renderTabs(){
+  const n = review().length;
+  $('#tabs').innerHTML = TABS.map(([k,l]) => `<button data-tab="${k}" class="${S.tab===k?'on':''}">${l}${k==='review'&&n?`<span class="badge">${n}</span>`:''}</button>`).join('');
+}
+function go(tab){ S.tab = tab; location.hash = tab; $('#q').value = ''; render(); }
+async function render(){
+  if(!S.d) await load();
+  renderTabs();
+  const fn = {overview, timeline, service, inspreg, ownership, trips, mileage: mileageTab, documents, review: reviewTab}[S.tab] || overview;
+  $('#main').innerHTML = fn();
+  bind($('#main'));
+}
+async function refresh(){ await load(); if($('#q').value.trim()) return doSearch($('#q').value); render(); }
+
+// ---- shared bits ------------------------------------------------------------------------
+function carSelect(name, val, all='All vehicles', cls='f'){
+  return `<select class="${cls}" data-f="${name}"><option value="">${all}</option>${S.d.vehicles.map(v => `<option value="${v.id}" ${+val===v.id?'selected':''}>${esc(v.name)}${v.status!=='owned'?' ('+v.status+')':''}</option>`).join('')}</select>`;
+}
+function yearSelect(name, val, years){
+  return `<select class="f" data-f="${name}"><option value="">All years</option>${years.map(y => `<option ${val==y?'selected':''}>${y}</option>`).join('')}</select>`;
+}
+const yearsOf = rows => [...new Set(rows.map(r => (r.date||'').slice(0,4)).filter(Boolean))].sort().reverse();
+function docLinks(e){
+  return (e.docs||[]).map(id => S.d.D[id] ? `<a href="#" data-doc="${id}" title="${esc(S.d.D[id].path)}">📄</a>` : '').join(' ');
+}
+const statusTag = st => ({overdue:'<span class="tag bad">⚠ overdue</span>', soon:'<span class="tag warn">● due soon</span>',
+  ok:'<span class="tag ok">✓ ok</span>', unknown:'<span class="tag">? unknown</span>'}[st] || '');
+const vstatus = v => v.status === 'owned' ? '<span class="tag ok">owned</span>' : `<span class="tag">${esc(v.status)}</span>`;
+function relDays(d){
+  if(!d) return '';
+  const n = days(d);
+  if(n === 0) return 'today';
+  return n < 0 ? `${-n} days overdue` : n < 60 ? `in ${n} days` : `in ${Math.round(n/30.4)} months`;
+}
+function evTable(rows, cols, opts={}){
+  if(!rows.length) return `<div class="empty">${opts.empty || 'Nothing here yet.'}</div>`;
+  const C = {
+    date: ['Date', e => `<td class="nowrap">${fdate(e.date) || '<span class="muted">no date</span>'}</td>`],
+    car: ['Vehicle', e => `<td>${esc(car(e.vehicle_id)) || '<span class="muted">—</span>'}</td>`],
+    kind: ['Kind', e => `<td class="nowrap"><span class="dot k-${e.kind}" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px"></span>${esc(kindName(e.kind))}</td>`],
+    what: ['What', e => `<td><b style="font-weight:550">${esc(e.title||'')}</b>${e.needs_review?' <span class="tag warn">check</span>':''}${e.items?`<div class="small muted">${esc(e.items)}</div>`:''}</td>`],
+    vendor: ['Shop / from', e => `<td class="hide-sm">${esc(e.vendor||'')}</td>`],
+    odo: ['Miles', e => `<td class="num">${mi(e.odometer)}</td>`],
+    expires: ['Expires', e => `<td class="nowrap">${fdate(e.expires || expiresGuess(e))}${!e.expires && expiresGuess(e) ? ' <span class="muted small">(est.)</span>':''}</td>`],
+    result: ['Result', e => `<td>${e.result? (/fail/i.test(e.result)?`<span class="tag bad">${esc(e.result)}</span>`:`<span class="tag ok">${esc(e.result)}</span>`):''}</td>`],
+    cost: ['Cost', e => `<td class="money">${money(e.cost)}</td>`],
+    docs: ['', e => `<td class="nowrap">${docLinks(e)}</td>`],
+  };
+  const total = rows.reduce((a,e) => a + (e.cost||0), 0);
+  return `<div class="tablewrap"><table><thead><tr>${cols.map(c => `<th data-sort class="${c==='cost'?'money':''}${c==='vendor'?' hide-sm':''}">${C[c][0]}</th>`).join('')}</tr></thead><tbody>` +
+    rows.map(e => `<tr class="click" data-ev="${e.id}">${cols.map(c => C[c][1](e)).join('')}</tr>`).join('') +
+    `</tbody>${cols.includes('cost') && total ? `<tfoot><tr>${cols.map(c => c==='cost'?`<td class="money">${money(total)}</td>`:'<td></td>').join('')}</tr></tfoot>`:''}</table></div>`;
+}
+function addMonths(d, n){ const x = toDate(d); if(!x) return null; const y = new Date(x.getFullYear(), x.getMonth()+n+1, 0); return y.toISOString().slice(0,10); }
+function expiresGuess(e){
+  const s = S.d.settings;
+  if(e.kind === 'inspection') return addMonths(e.date, s.inspection_months);
+  if(e.kind === 'registration' && !/turned in/i.test(e.title||'')) return addMonths(e.date, s.registration_months);
+  return null;
+}
+const byCar = (rows, f) => f ? rows.filter(r => r.vehicle_id === +f) : rows;
+const byYear = (rows, y) => y ? rows.filter(r => (r.date||'').startsWith(y)) : rows;
+
+// ---- charts -----------------------------------------------------------------------------
+function niceMax(v){ if(v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for(const m of [1,1.25,1.5,2,2.5,3,4,5,6,8,10]) if(m*p >= v) return m*p; return 10*p; }
+function barChart(pts, fmt, h=200){
+  // one series: a bar per period, hover for the value
+  if(!pts.length) return '<div class="empty">No amounts yet.</div>';
+  const W = 720, L = 56, B = 24, T = 8, max = niceMax(Math.max(...pts.map(p => p.v))), n = pts.length;
+  const bw = (W - L) / n, w = Math.max(4, Math.min(48, bw - 6));
+  const y = v => T + (h - T - B) * (1 - v / max);
+  let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="bar chart">`;
+  for(let i = 0; i <= 4; i++){ const v = max * i / 4; s += `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v, true)}</text>`; }
+  pts.forEach((p, i) => {
+    const x = L + i*bw + (bw - w)/2, top = y(p.v), ht = Math.max(0, y(0) - top), r = Math.min(4, w/2, ht);
+    const path = ht > 0 ? `M${x},${y(0)} V${top+r} Q${x},${top} ${x+r},${top} H${x+w-r} Q${x+w},${top} ${x+w},${top+r} V${y(0)} Z` : '';
+    s += `<g data-tip="${esc(p.label)}|${esc(fmt(p.v))}${p.note?'|'+esc(p.note):''}"><rect class="hitbox" x="${L+i*bw}" y="${T}" width="${bw}" height="${h-T-B}"/><path class="bar" d="${path}"/></g>`;
+    if(n <= 16 || i % Math.ceil(n/16) === 0) s += `<text class="ax" x="${x+w/2}" y="${h-6}" text-anchor="middle">${esc(p.label)}</text>`;
+  });
+  s += `<line class="base" x1="${L}" x2="${W}" y1="${y(0)}" y2="${y(0)}"/></svg>`;
+  return `<div class="chart">${s}<div class="tip"></div></div>`;
+}
+function lineChart(rs, h=220){
+  // odometer over time, one point per reading; hover shows the nearest reading
+  if(rs.length < 2) return '<div class="empty">Two or more odometer readings make a chart.</div>';
+  const W = 720, L = 64, B = 24, T = 10, R = 10;
+  const ts = rs.map(r => toDate(r.date).getTime()), t0 = Math.min(...ts), t1 = Math.max(...ts) || t0 + 1;
+  const max = niceMax(Math.max(...rs.map(r => r.miles))), min = 0;
+  const x = t => L + (W - L - R) * (t - t0) / ((t1 - t0) || 1), y = v => T + (h - T - B) * (1 - (v - min) / (max - min));
+  let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="odometer over time">`;
+  for(let i = 0; i <= 4; i++){ const v = max*i/4; s += `<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${mi(v)}</text>`; }
+  const y0 = new Date(t0).getFullYear(), y1 = new Date(t1).getFullYear(), step = Math.ceil((y1 - y0 + 1) / 8);
+  for(let yr = y0; yr <= y1; yr += step){ const t = new Date(yr, 0, 1).getTime(); if(t >= t0 && t <= t1) s += `<text class="ax" x="${x(t)}" y="${h-6}" text-anchor="middle">${yr}</text>`; }
+  s += `<line class="base" x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}"/>`;
+  s += `<path class="line" d="${rs.map((r,i) => (i?'L':'M') + x(ts[i]).toFixed(1) + ',' + y(r.miles).toFixed(1)).join(' ')}"/>`;
+  rs.forEach((r,i) => { s += `<circle class="dot" cx="${x(ts[i])}" cy="${y(r.miles)}" r="4"/>`; });
+  s += `<line class="xh" y1="${T}" y2="${h-B}" x1="-10" x2="-10"/><rect class="hitbox lc" x="${L}" y="${T}" width="${W-L-R}" height="${h-T-B}"/></svg>`;
+  const pts = JSON.stringify(rs.map((r,i) => [x(ts[i]), fdate(r.date), mi(r.miles), r.title || r.source]));
+  return `<div class="chart" data-pts='${esc(pts)}' data-w="${W}">${s}<div class="tip"></div></div>`;
+}
+function bindCharts(root){
+  root.querySelectorAll('.chart').forEach(ch => {
+    const tip = ch.querySelector('.tip');
+    const place = (ev, html) => { tip.innerHTML = html; tip.style.display = 'block'; const r = ch.getBoundingClientRect();
+      let lx = ev.clientX - r.left + 12; if(lx + 170 > r.width) lx -= 190; tip.style.left = lx + 'px'; tip.style.top = (ev.clientY - r.top - 10) + 'px'; };
+    ch.querySelectorAll('g[data-tip]').forEach(g => {
+      g.addEventListener('mousemove', ev => { const [a,b,c] = g.dataset.tip.split('|'); place(ev, `<b>${a}</b><br>${b}${c?`<div class="muted small">${c}</div>`:''}`); });
+      g.addEventListener('mouseleave', () => tip.style.display = 'none');
+    });
+    const hb = ch.querySelector('.hitbox.lc');
+    if(hb){
+      const pts = JSON.parse(ch.dataset.pts), svg = ch.querySelector('svg'), xh = ch.querySelector('.xh');
+      hb.addEventListener('mousemove', ev => {
+        const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * (+ch.dataset.w / r.width);
+        const p = pts.reduce((a,b) => Math.abs(b[0]-sx) < Math.abs(a[0]-sx) ? b : a);
+        xh.setAttribute('x1', p[0]); xh.setAttribute('x2', p[0]); xh.style.visibility = 'visible';
+        place(ev, `<b>${p[2]} mi</b><br>${p[1]}<div class="muted small">${esc(p[3]||'')}</div>`);
+      });
+      hb.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.style.visibility = 'hidden'; });
+    }
+  });
+}
+
+// ---- Overview ---------------------------------------------------------------------------
+function overview(){
+  const d = S.d, yr = String(new Date().getFullYear());
+  const owned = d.vehicles.filter(v => v.status === 'owned');
+  const spentYr = d.events.filter(e => (e.date||'').startsWith(yr) && !SPEND_SKIP.has(e.kind)).reduce((a,e) => a + (e.cost||0), 0);
+  const urgent = d.dues.filter(x => x.status === 'overdue' || x.status === 'soon');
+  const work = d.trips.filter(t => t.purpose === 'work' && t.date.startsWith(yr));
+  const workMi = work.reduce((a,t) => a + (t.miles||0), 0), rate = d.settings.mileage_rates?.[yr];
+  let h = `<div class="tiles">
+    <div class="tile"><b>${owned.length}</b><span>vehicles owned (${d.vehicles.length} on record)</span></div>
+    <div class="tile"><b>${money0(spentYr)}</b><span>spent on upkeep in ${yr}</span></div>
+    <div class="tile"><b>${urgent.length}</b><span>due soon or overdue</span></div>
+    <div class="tile"><b>${mi(workMi)}</b><span>work miles in ${yr}${rate?` · ${money0(workMi*rate)} at $${rate}/mi`:''}</span></div>
+    <div class="tile" data-go="review" style="cursor:pointer"><b>${review().length}</b><span>records to check</span></div>
+  </div>`;
+  if(d.last_scan?.error) h += `<div class="ask-box">The last scan of the records folder failed: ${esc(d.last_scan.error)}</div>`;
+  if(d.scanning) h += `<div class="ask-box">Reading the records folder… <a href="#" data-act="refresh">refresh</a></div>`;
+  h += `<div class="panel"><h2>Coming up</h2>` + (d.dues.length ? d.dues.map(x => `
+    <div class="due" data-${x.last_id?'ev':'newfor'}="${x.last_id || x.vehicle_id}" data-what="${esc(x.what)}">
+      <div>${statusTag(x.status)}</div>
+      <div><span class="w">${esc(x.what)}</span> · ${esc(car(x.vehicle_id))}
+        <div class="n">${x.last ? 'last ' + fdate(x.last) : ''}${x.note ? (x.last?' · ':'') + esc(x.note) : ''}${x.due_miles ? ` · due at ${mi(x.due_miles)} mi (now about ${mi(x.now_miles)})` : ''}</div></div>
+      <div class="when">${x.due ? fdate(x.due) + '<div class="muted">' + relDays(x.due) + '</div>' : ''}</div>
+    </div>`).join('') : '<div class="empty">Nothing to track: add a vehicle you own.</div>') + `</div>`;
+  h += `<div class="panel"><div class="toolbar"><h2>Vehicles</h2><button class="btn" data-act="newcar">＋ Vehicle</button></div><div class="cars">` +
+    d.vehicles.map(v => carCard(v)).join('') + `</div></div>`;
+  const spend = {};
+  d.events.forEach(e => { if(e.cost && e.date && !SPEND_SKIP.has(e.kind)) spend[e.date.slice(0,4)] = (spend[e.date.slice(0,4)]||0) + e.cost; });
+  const ys = Object.keys(spend).sort();
+  if(ys.length){
+    const all = []; for(let y = +ys[0]; y <= +yr; y++) all.push({label: String(y), v: spend[y]||0});
+    h += `<div class="panel"><h2>Upkeep spending by year</h2><p class="fin-note">Service, repairs, inspection, registration, insurance and loans entered with a cost; not the price paid for a car.</p>${barChart(all, (v, ax) => ax ? money0(v) : money(v))}</div>`;
+  }
+  return h;
+}
+function carCard(v){
+  const d = S.d, m = d.mileage[v.id] || {}, evs = d.events.filter(e => e.vehicle_id === v.id);
+  const spent = evs.filter(e => !SPEND_SKIP.has(e.kind)).reduce((a,e) => a + (e.cost||0), 0);
+  const lastSvc = evs.find(e => e.kind === 'service' && e.date);
+  return `<div class="car ${v.status!=='owned'?'past':''}" data-car="${v.id}">
+    <div class="t">${esc(v.name)} ${vstatus(v)}</div>
+    <div class="sub">${[v.color, v.plate && ((v.state||'') + ' ' + v.plate), v.vin && ('VIN ' + v.vin)].filter(Boolean).map(esc).join(' · ') || '&nbsp;'}</div>
+    <div class="kv">
+      <div>Bought</div><div>${fdate(v.acquired) || '—'}${v.acquired_price ? ' · ' + money0(v.acquired_price) : ''}</div>
+      ${v.status !== 'owned' ? `<div>${v.status==='sold'?'Sold':'Gone'}</div><div>${fdate(v.disposed) || '—'}${v.disposed_price ? ' · ' + money0(v.disposed_price) : ''}</div>` : ''}
+      <div>Odometer</div><div>${m.estimate ? (v.status==='owned' ? 'about ' : '') + mi(m.estimate) + ' mi' : '—'}${m.per_year ? ` <span class="muted">(${mi(m.per_year)}/yr)</span>` : ''}</div>
+      <div>Last service</div><div>${lastSvc ? fdate(lastSvc.date) + ' · ' + esc(lastSvc.title) : '—'}</div>
+      <div>Upkeep</div><div>${money0(spent)} <span class="muted">· ${evs.length} records</span></div>
+    </div></div>`;
+}
+
+// ---- Timeline -----------------------------------------------------------------------------
+function timeline(){
+  const f = S.f, d = S.d;
+  let rows = d.events.map(e => ({...e, _t: 'ev'})).concat(d.trips.map(t => ({...t, _t: 'trip', kind: 'trip'})));
+  rows = byYear(byCar(rows, f.tcar), f.tyear);
+  if(f.tkind) rows = rows.filter(r => r.kind === f.tkind);
+  rows.sort((a,b) => (b.date||'').localeCompare(a.date||''));
+  const kinds = [...Object.keys(d.kinds), 'trip'];
+  let h = `<div class="filters">${carSelect('tcar', f.tcar)}${yearSelect('tyear', f.tyear, yearsOf(d.events.concat(d.trips)))}
+    <button class="chip ${!f.tkind?'on':''}" data-kind="">All</button>${kinds.map(k => `<button class="chip ${f.tkind===k?'on':''}" data-kind="${k}">${esc(kindName(k))}</button>`).join('')}</div><div class="panel">`;
+  if(!rows.length) return h + '<div class="empty">Nothing matches.</div></div>';
+  let yr = null;
+  for(const r of rows){
+    const y = (r.date||'').slice(0,4) || 'No date';
+    if(y !== yr){ h += `<div class="tl-year">${y}</div>`; yr = y; }
+    if(r._t === 'trip'){
+      h += `<div class="ev" data-trip="${r.id}"><div class="d">${fdate(r.date)}</div><div class="dot k-trip"></div><div><div class="t">${esc(r.purpose==='work'?'Work trip':'Trip')}: ${esc(r.destination||r.reason||'')} <span class="tag">${mi(r.miles)} mi</span></div><div class="s">${esc(car(r.vehicle_id))}${r.reason?' · '+esc(r.reason):''}</div></div></div>`;
+    } else {
+      h += `<div class="ev" data-ev="${r.id}"><div class="d">${fdate(r.date)}</div><div class="dot k-${r.kind}"></div><div><div class="t">${esc(r.title||kindName(r.kind))}<span class="tag">${esc(kindName(r.kind))}</span>${r.cost?`<span class="tag">${money(r.cost)}</span>`:''}${r.needs_review?'<span class="tag warn">check</span>':''}</div>
+        <div class="s">${[car(r.vehicle_id), r.vendor, r.odometer && mi(r.odometer) + ' mi', r.items].filter(Boolean).map(esc).join(' · ')}</div></div></div>`;
+    }
+  }
+  return h + '</div>';
+}
+
+// ---- Service ------------------------------------------------------------------------------
+function service(){
+  const f = S.f, d = S.d;
+  const rows = byYear(byCar(d.events.filter(e => e.kind === 'service'), f.scar), f.syear);
+  const acc = byYear(byCar(d.events.filter(e => e.kind === 'accident'), f.scar), f.syear);
+  return `<div class="filters">${carSelect('scar', f.scar)}${yearSelect('syear', f.syear, yearsOf(d.events.filter(e => e.kind==='service')))}<span class="sep" style="flex:1"></span><button class="btn" data-act="new" data-kind="service">＋ Service</button></div>
+   <div class="panel"><h2>Service and maintenance (${rows.length})</h2>${evTable(rows, ['date','car','what','vendor','odo','cost','docs'], {empty:'No service records yet.'})}</div>
+   ${acc.length ? `<div class="panel"><h2>Accidents and repairs (${acc.length})</h2>${evTable(acc, ['date','car','what','vendor','cost','docs'])}</div>` : ''}`;
+}
+
+// ---- Inspection & registration --------------------------------------------------------------
+function inspreg(){
+  const f = S.f, d = S.d;
+  const ins = byCar(d.events.filter(e => e.kind === 'inspection'), f.icar);
+  const reg = byCar(d.events.filter(e => e.kind === 'registration'), f.icar);
+  const ins2 = byCar(d.events.filter(e => e.kind === 'insurance' || e.kind === 'warranty'), f.icar);
+  const due = d.dues.filter(x => ['Inspection','Registration','Insurance','Warranty'].includes(x.what) && (!f.icar || x.vehicle_id === +f.icar));
+  return `<div class="filters">${carSelect('icar', f.icar)}<span style="flex:1"></span><button class="btn" data-act="new" data-kind="inspection">＋ Inspection</button><button class="btn" data-act="new" data-kind="registration">＋ Registration</button></div>
+   ${due.length ? `<div class="panel"><h2>Current status</h2><div class="tablewrap"><table><thead><tr><th>Vehicle</th><th>What</th><th>Last</th><th>Expires</th><th></th></tr></thead><tbody>${due.map(x => `<tr class="click" data-${x.last_id?'ev':'newfor'}="${x.last_id||x.vehicle_id}" data-what="${esc(x.what)}"><td>${esc(car(x.vehicle_id))}</td><td>${esc(x.what)}</td><td>${fdate(x.last)||'—'}</td><td class="nowrap">${fdate(x.due)||'—'} <span class="muted small">${relDays(x.due)}</span></td><td>${statusTag(x.status)}</td></tr>`).join('')}</tbody></table></div></div>` : ''}
+   <div class="split"><div class="panel"><h2>Inspections (${ins.length})</h2>${evTable(ins, ['date','car','result','expires','cost','docs'])}</div>
+   <div class="panel"><h2>Registration and plates (${reg.length})</h2>${evTable(reg, ['date','car','what','expires','cost','docs'])}</div></div>
+   ${ins2.length ? `<div class="panel"><h2>Insurance and warranties (${ins2.length})</h2>${evTable(ins2, ['date','car','kind','what','vendor','expires','cost','docs'])}</div>` : ''}`;
+}
+
+// ---- Purchases & sales ------------------------------------------------------------------------
+function ownership(){
+  const d = S.d;
+  const rows = d.vehicles.map(v => {
+    const evs = d.events.filter(e => e.vehicle_id === v.id && !SPEND_SKIP.has(e.kind));
+    const upkeep = evs.reduce((a,e) => a + (e.cost||0), 0);
+    const end = v.disposed || (v.status === 'owned' ? today() : null);
+    const yrs = v.acquired && end ? (toDate(end) - toDate(v.acquired)) / (365.25*864e5) : null;
+    const net = (v.acquired_price||0) - (v.disposed_price||0) + upkeep;
+    return {v, upkeep, yrs, net, driven: v.acquired_miles != null ? ((d.mileage[v.id]||{}).estimate||0) - v.acquired_miles : null};
+  });
+  const evs = d.events.filter(e => ['purchase','sale','title','loan'].includes(e.kind));
+  return `<div class="panel"><div class="toolbar"><h2>Every vehicle</h2><button class="btn" data-act="newcar">＋ Vehicle</button></div><div class="tablewrap"><table><thead><tr>
+    <th data-sort>Vehicle</th><th data-sort>Bought</th><th data-sort class="money">Paid</th><th data-sort>Sold / gone</th><th data-sort class="money">Got</th><th data-sort class="money">Kept</th><th data-sort class="money hide-sm">Upkeep</th><th data-sort class="money">Net cost</th><th data-sort class="money hide-sm">Per year</th></tr></thead><tbody>` +
+    rows.map(({v, upkeep, yrs, net}) => `<tr class="click" data-car="${v.id}"><td>${esc(v.name)} ${vstatus(v)}${v.acquired_from?`<div class="small muted">from ${esc(v.acquired_from)}</div>`:''}</td>
+      <td class="nowrap">${fdate(v.acquired)||'—'}</td><td class="money">${money(v.acquired_price)}</td>
+      <td class="nowrap">${v.status==='owned'?'<span class="muted">still owned</span>':fdate(v.disposed)||'—'}${v.disposed_to?`<div class="small muted">to ${esc(v.disposed_to)}</div>`:''}</td><td class="money">${money(v.disposed_price)}</td>
+      <td class="money">${yrs!=null?yrs.toFixed(1)+' yr':''}</td><td class="money hide-sm">${money(upkeep)}</td><td class="money">${v.acquired_price?money(net):''}</td><td class="money hide-sm">${v.acquired_price&&yrs>0.2?money0(net/yrs):''}</td></tr>`).join('') +
+    `</tbody></table></div><p class="hint">Net cost = price paid − price got + every upkeep cost on record. Fill in prices on each vehicle (click its row).</p></div>
+    <div class="panel"><h2>Purchase, sale, title and loan papers (${evs.length})</h2>${evTable(evs, ['date','car','kind','what','vendor','cost','docs'])}</div>`;
+}
+
+// ---- Trips ------------------------------------------------------------------------------------
+function trips(){
+  const f = S.f, d = S.d;
+  let rows = byYear(byCar(d.trips, f.rcar), f.ryear);
+  if(f.rpurpose) rows = rows.filter(t => t.purpose === f.rpurpose);
+  const yr = f.ryear || String(new Date().getFullYear()), rate = d.settings.mileage_rates?.[yr];
+  const inYr = byCar(d.trips, f.rcar).filter(t => t.date.startsWith(yr));
+  const sum = p => inYr.filter(t => t.purpose === p).reduce((a,t) => a + (t.miles||0), 0);
+  const ys = [...new Set([...yearsOf(d.trips), String(new Date().getFullYear())])].sort().reverse();
+  const qs = new URLSearchParams({...(f.ryear?{year:f.ryear}:{}), ...(f.rpurpose?{purpose:f.rpurpose}:{})});
+  let h = `<div class="filters">${carSelect('rcar', f.rcar)}${yearSelect('ryear', f.ryear, ys)}
+     <select class="f" data-f="rpurpose"><option value="">Every purpose</option>${d.purposes.map(p => `<option ${f.rpurpose===p?'selected':''}>${p}</option>`).join('')}</select>
+     <span style="flex:1"></span><a class="btn" href="/api/trips.csv?${qs}">⬇ CSV</a><button class="btn primary" data-act="newtrip">＋ Trip</button></div>
+    <div class="tiles"><div class="tile"><b>${mi(sum('work'))}</b><span>work miles in ${yr}</span></div>
+     <div class="tile"><b>${rate?money0(sum('work')*rate):'—'}</b><span>${rate?`at $${rate}/mile`:`set a ${yr} rate under ⚙`}</span></div>
+     <div class="tile"><b>${mi(sum('personal'))}</b><span>personal trip miles in ${yr}</span></div>
+     <div class="tile"><b>${inYr.length}</b><span>trips in ${yr}</span></div></div>
+    <div class="panel"><h2>Trips (${rows.length})</h2>`;
+  if(!rows.length) return h + `<div class="empty">No trips logged. Use ＋ Trip for work mileage or long drives.</div></div>`;
+  const total = rows.reduce((a,t) => a + (t.miles||0), 0);
+  h += `<div class="tablewrap"><table><thead><tr><th data-sort>Date</th><th data-sort>Vehicle</th><th data-sort>Purpose</th><th data-sort>Where</th><th data-sort class="hide-sm">Why</th><th data-sort class="money hide-sm">Odometer</th><th data-sort class="money">Miles</th><th data-sort class="money">Value</th></tr></thead><tbody>` +
+    rows.map(t => { const r = t.purpose==='work' ? d.settings.mileage_rates?.[t.date.slice(0,4)] : null;
+      return `<tr class="click" data-trip="${t.id}"><td class="nowrap">${fdate(t.date)}${t.end_date&&t.end_date!==t.date?' – '+fdate(t.end_date):''}</td><td>${esc(car(t.vehicle_id))}</td>
+      <td><span class="tag ${t.purpose==='work'?'ok':''}">${esc(t.purpose)}</span></td><td>${esc([t.origin, t.destination].filter(Boolean).join(' → '))}${t.round_trip?' <span class="muted small">(round trip)</span>':''}</td>
+      <td class="hide-sm">${esc(t.reason||'')}</td><td class="money hide-sm">${t.start_odometer!=null?mi(t.start_odometer)+' – '+mi(t.end_odometer):''}</td><td class="money">${mi(t.miles)}</td><td class="money">${r?money(t.miles*r):''}</td></tr>`; }).join('') +
+    `</tbody><tfoot><tr><td colspan="6"></td><td class="money">${mi(total)}</td><td></td></tr></tfoot></table></div></div>`;
+  return h;
+}
+
+// ---- Mileage ----------------------------------------------------------------------------------
+function mileageTab(){
+  const d = S.d;
+  const list = d.vehicles.filter(v => (d.mileage[v.id]?.readings||[]).length || v.status === 'owned');
+  const sel = +S.f.mcar || list[0]?.id;
+  const v = d.V[sel];
+  let h = `<div class="filters">${carSelect('mcar', sel, 'Pick a vehicle')}<span style="flex:1"></span>${v?`<button class="btn primary" data-act="new" data-kind="mileage" data-car="${v.id}">＋ Odometer reading</button>`:''}</div>`;
+  if(!v) return h + '<div class="empty">No vehicles yet.</div>';
+  const m = d.mileage[v.id] || {readings: []};
+  h += `<div class="tiles"><div class="tile"><b>${m.estimate?mi(m.estimate):'—'}</b><span>${v.status==='owned'?'estimated odometer today':'last odometer reading'}</span></div>
+    <div class="tile"><b>${m.per_year?mi(m.per_year):'—'}</b><span>miles a year (recent pace)</span></div>
+    <div class="tile"><b>${m.readings.length}</b><span>odometer readings</span></div></div>
+    <div class="panel"><h2>${esc(v.name)}: odometer</h2>${lineChart(m.readings)}
+    <p class="hint">From the mileage on service, inspection and other records, trips with odometer readings, and the mileage when the car was bought and sold.</p></div>`;
+  const by = Object.entries(m.by_year||{}).sort();
+  if(by.length) h += `<div class="panel"><h2>Miles driven per year</h2>${barChart(by.map(([y,v]) => ({label:y, v})), v => mi(v) + ' mi')}<p class="hint">Between the highest readings of one year and the next, so a year with no reading folds into the next.</p></div>`;
+  const tm = Object.entries(m.trip_miles||{}).sort().reverse();
+  if(tm.length) h += `<div class="panel"><h2>Logged trip miles</h2><table><thead><tr><th>Year</th>${d.purposes.map(p => `<th class="money">${p}</th>`).join('')}</tr></thead><tbody>${tm.map(([y,o]) => `<tr><td>${y}</td>${d.purposes.map(p => `<td class="money">${o[p]?mi(o[p]):''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
+  h += `<div class="panel"><h2>Readings</h2>${m.readings.length ? `<table><thead><tr><th>Date</th><th class="money">Odometer</th><th>From</th></tr></thead><tbody>${[...m.readings].reverse().map(r => `<tr class="${r.id||r.trip?'click':''}" ${r.id?`data-ev="${r.id}"`:r.trip?`data-trip="${r.trip}"`:`data-car="${v.id}"`}><td>${fdate(r.date)}</td><td class="money">${mi(r.miles)}</td><td>${esc(r.title || r.source)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">No odometer readings. Add the mileage to service records, or add a reading.</div>'}</div>`;
+  return h;
+}
+
+// ---- Documents --------------------------------------------------------------------------------
+function documents(){
+  const f = S.f, d = S.d;
+  let rows = byCar(d.documents, f.dcar);
+  if(f.dcar === '0') rows = d.documents.filter(x => !x.vehicle_id);
+  if(f.dkind) rows = rows.filter(x => x.kind === f.dkind);
+  const linked = new Set(d.events.flatMap(e => e.docs));
+  if(f.dun) rows = rows.filter(x => !linked.has(x.id));
+  return `<div class="filters"><select class="f" data-f="dcar"><option value="">All vehicles</option><option value="0" ${f.dcar==='0'?'selected':''}>Not a vehicle's</option>${d.vehicles.map(v => `<option value="${v.id}" ${+f.dcar===v.id?'selected':''}>${esc(v.name)}</option>`).join('')}</select>
+    <select class="f" data-f="dkind"><option value="">Every kind</option>${Object.entries(d.kinds).map(([k,l]) => `<option value="${k}" ${f.dkind===k?'selected':''}>${esc(l)}</option>`).join('')}</select>
+    <label class="small"><input type="checkbox" data-f="dun" ${f.dun?'checked':''}> only ones not on any record</label></div>
+   <div class="panel"><h2>Documents (${rows.length})</h2>${!d.records_dir?'<p class="fin-note">No records folder is set (start with --records DIR), so files cannot be opened.</p>':''}
+   <div class="tablewrap"><table><thead><tr><th data-sort>Date</th><th data-sort>Document</th><th data-sort>Vehicle</th><th data-sort>Kind</th><th data-sort class="hide-sm">Text</th></tr></thead><tbody>` +
+   rows.map(x => `<tr class="click" data-doc="${x.id}"><td class="nowrap">${fdate(x.date)}</td><td>${esc(x.title)}${x.missing?' <span class="tag bad">file gone</span>':''}<div class="small muted">${esc(x.path)}</div></td><td>${esc(car(x.vehicle_id))}</td><td>${esc(kindName(x.kind))}</td><td class="hide-sm small muted">${x.chars?'searchable':'scan'}</td></tr>`).join('') +
+   `</tbody></table></div></div>`;
+}
+
+// ---- Needs review -----------------------------------------------------------------------------
+function reviewTab(){
+  const rows = review().sort((a,b) => (a.vehicle_id||0) - (b.vehicle_id||0) || (b.date||'').localeCompare(a.date||''));
+  if(!rows.length) return '<div class="panel"><div class="empty">All caught up. New files found in the records folder show up here.</div></div>';
+  const ask = e => [!e.date && 'the date', !e.vehicle_id && 'which vehicle', e.cost == null && !['title','other','mileage'].includes(e.kind) && 'the cost',
+    e.odometer == null && ['service','inspection'].includes(e.kind) && 'the mileage', e.kind==='inspection' && !e.result && 'pass or fail'].filter(Boolean);
+  return `<div class="panel"><div class="toolbar"><h2>Records to check (${rows.length})</h2><button class="btn" data-act="reviewall">Mark all as checked</button></div>
+   <p class="fin-note">These were made from file names in the records folder. Open one to fill in what the name couldn't say, or mark it checked if it's right.</p>` +
+   rows.map(e => `<div class="rv"><div><b>${esc(e.title||kindName(e.kind))}</b> <span class="tag">${esc(kindName(e.kind))}</span> · ${fdate(e.date)||'<span class="muted">no date</span>'} · ${esc(car(e.vehicle_id))||'<span class="muted">no vehicle</span>'}
+     <div class="small muted">${(e.docs||[]).map(id => esc(S.d.D[id]?.path||'')).join(', ')}</div>${ask(e).length?`<div class="small" style="color:var(--warn)">Add ${ask(e).join(', ')}</div>`:''}</div>
+     <div class="acts">${docLinks(e)}<button class="btn" data-ev="${e.id}">Edit</button><button class="btn" data-ok="${e.id}">✓ Right</button><button class="btn danger" data-delev="${e.id}" title="Not a record (the document stays)">✕</button></div></div>`).join('') + '</div>';
+}
+
+// ---- dialogs ----------------------------------------------------------------------------------
+const dlg = $('#dlg');
+function show(title, body){ $('#dlg-title').innerHTML = title; $('#dlg-body').innerHTML = body; if(!dlg.open) dlg.showModal(); bind($('#dlg-body')); }
+function field(name, lbl, val, type='text', extra=''){
+  return `<label>${lbl}<input name="${name}" type="${type}" value="${esc(val ?? '')}" ${extra}></label>`;
+}
+const isoish = 'pattern="\\d{4}(-\\d{2}(-\\d{2})?)?" placeholder="YYYY-MM-DD"';
+function formData(form){
+  const o = {};
+  new FormData(form).forEach((v, k) => { o[k] = v; });
+  form.querySelectorAll('input[type=checkbox]').forEach(c => { o[c.name] = c.checked ? 1 : 0; });
+  return o;
+}
+function docPane(ids){
+  const id = ids.find(i => S.d.D[i]);
+  if(!id || !S.d.records_dir) return '';
+  const doc = S.d.D[id], img = /\.(jpe?g|png)$/i.test(doc.path), pdf = /\.pdf$/i.test(doc.path);
+  return pdf ? `<iframe src="/file/${id}" title="document"></iframe>` : img ? `<img src="/file/${id}" style="max-width:100%;border-radius:8px" alt="">` : `<p><a href="/file/${id}?dl=1">Download ${esc(doc.path)}</a></p>`;
+}
+function editEvent(e, pre={}){
+  e = e || {kind: pre.kind || 'service', vehicle_id: pre.vehicle_id || +S.f.scar || +S.f.icar || (S.d.vehicles.find(v => v.status==='owned')||{}).id, date: today(), docs: pre.docs || [], ...pre};
+  const d = S.d, k = e.kind;
+  const carDocs = d.documents.filter(x => x.vehicle_id === e.vehicle_id && !(e.docs||[]).includes(x.id));
+  const body = `<div class="${(e.docs||[]).length && d.records_dir ? 'docview' : ''}">${(e.docs||[]).length ? `<div>${docPane(e.docs)}</div>` : ''}<div>
+   <form class="edit" id="evf">
+    <label>Vehicle${carSelect('vehicle_id', e.vehicle_id, '—', '').replace('data-f="vehicle_id"', 'name="vehicle_id"')}</label>
+    <label>Kind<select name="kind">${Object.entries(d.kinds).map(([kk,l]) => `<option value="${kk}" ${kk===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+    ${field('date', 'Date', e.date, 'text', isoish)}
+    ${field('title', 'What', e.title, 'text', 'list="titles" placeholder="Oil change, State inspection…"')}
+    ${field('odometer', 'Odometer (miles)', e.odometer, 'number', 'min="0"')}
+    ${field('cost', 'Cost ($)', e.cost, 'number', 'step="0.01" min="0"')}
+    ${field('vendor', k==='purchase'?'Bought from':k==='sale'?'Sold to':'Shop / office / company', e.vendor)}
+    ${field('expires', 'Expires / valid until', e.expires, 'text', isoish + (k==='inspection'||k==='registration' ? ` title="leave empty to estimate from your interval"` : ''))}
+    <label>Result<select name="result"><option value=""></option>${['Pass','Fail','Pass with advisories'].map(r => `<option ${e.result===r?'selected':''}>${r}</option>`).join('')}</select></label>
+    <label class="wide">Work done / items<textarea name="items" rows="2" placeholder="Full synthetic oil and filter, tire rotation…">${esc(e.items||'')}</textarea></label>
+    <label class="wide">Notes<textarea name="notes" rows="2">${esc(e.notes||'')}</textarea></label>
+   </form>
+   <datalist id="titles">${['Oil change','Tire rotation','Tires','Brakes','Battery','Alignment','Wipers','Air filter','Transmission service','Coolant flush','Multi-point inspection','State inspection','Registration','Registration renewal','Plates turned in','Title','Purchase','Sold','Vehicle removed (scrapped)','Financing','Loan paid off','Lien release','Insurance','Accident / repair','Warranty / protection','Odometer reading'].map(t => `<option>${t}</option>`).join('')}</datalist>
+   <h3>Documents</h3><div class="doclist">${(e.docs||[]).map(id => `<div><a href="#" data-doc="${id}">${esc(d.D[id]?.path||'#'+id)}</a>${e.id?`<button class="btn" data-unlink="${id}" type="button">remove</button>`:''}</div>`).join('') || '<span class="muted small">none</span>'}</div>
+   ${e.id && carDocs.length ? `<div class="filters"><select class="f" id="linkdoc"><option value="">Attach another document of this vehicle…</option>${carDocs.map(x => `<option value="${x.id}">${esc(x.path.split('/').slice(1).join('/'))}</option>`).join('')}</select></div>` : ''}
+   <div class="row-actions">${e.id?'<button class="btn danger" data-act="delev">Delete record</button>':''}<span style="flex:1"></span><span class="err small" id="everr" style="color:var(--bad)"></span><button class="btn primary" data-act="saveev">Save${e.needs_review?' and mark checked':''}</button></div>
+  </div></div>`;
+  S.editing = e;
+  show(`<h2>${e.id ? esc(e.title || kindName(k)) : 'New ' + esc(kindName(k).toLowerCase()) + ' record'}</h2><div class="muted small">${esc(car(e.vehicle_id))}</div>`, body);
+  const ld = $('#linkdoc'); if(ld) ld.onchange = async () => { if(!ld.value) return; await api(`/api/events/${e.id}/docs`, {method:'POST', body:{doc_id:+ld.value}}); await load(); editEvent(S.d.E[e.id]); };
+}
+async function saveEvent(){
+  const e = S.editing, o = formData($('#evf'));
+  o.needs_review = 0;
+  if(!e.id && e.docs?.length) o.docs = e.docs;
+  try { await api(e.id ? `/api/events/${e.id}` : '/api/events', {method:'POST', body:o}); dlg.close(); refresh(); }
+  catch(err){ $('#everr').textContent = err.message; }
+}
+function editTrip(t){
+  const d = S.d;
+  t = t || {date: today(), purpose: 'work', vehicle_id: +S.f.rcar || (d.vehicles.find(v => v.status==='owned')||{}).id, origin: d.trips[0]?.origin || ''};
+  S.editingTrip = t;
+  show(`<h2>${t.id ? 'Trip' : 'Log a trip'}</h2>`, `<form class="edit" id="trf">
+    <label>Vehicle${carSelect('vehicle_id', t.vehicle_id, '—', '').replace('data-f="vehicle_id"', 'name="vehicle_id"')}</label>
+    <label>Purpose<select name="purpose">${d.purposes.map(p => `<option ${t.purpose===p?'selected':''}>${p}</option>`).join('')}</select></label>
+    ${field('date', 'Date', t.date, 'text', isoish + ' required')}${field('end_date', 'Back (if more than a day)', t.end_date, 'text', isoish)}
+    ${field('origin', 'From', t.origin)}${field('destination', 'To', t.destination)}
+    ${field('start_odometer', 'Odometer at start', t.start_odometer, 'number', 'min="0"')}${field('end_odometer', 'Odometer at end', t.end_odometer, 'number', 'min="0"')}
+    ${field('miles', 'Miles (or leave empty with odometer readings)', t.miles, 'number', 'step="0.1" min="0"')}
+    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:18px"><input type="checkbox" name="round_trip" ${t.round_trip?'checked':''}> round trip</label>
+    ${field('reason', 'Business purpose / why', t.reason, 'text', 'placeholder="Client visit, conference, family trip…"')}
+    <label class="wide">Notes<textarea name="notes" rows="2">${esc(t.notes||'')}</textarea></label></form>
+    <p class="hint">For a work-mileage log, keep the date, where, the business purpose and the miles for every trip.</p>
+    <div class="row-actions">${t.id?'<button class="btn danger" data-act="deltrip">Delete trip</button>':''}<span style="flex:1"></span><span class="small" id="trerr" style="color:var(--bad)"></span><button class="btn primary" data-act="savetrip">Save</button></div>`);
+}
+async function saveTrip(){
+  const t = S.editingTrip, o = formData($('#trf'));
+  if(o.start_odometer && o.end_odometer && !t.id && !o.miles) o.miles = '';
+  try { await api(t.id ? `/api/trips/${t.id}` : '/api/trips', {method:'POST', body:o}); dlg.close(); refresh(); }
+  catch(err){ $('#trerr').textContent = err.message; }
+}
+function editCar(v){
+  const d = S.d;
+  v = v || {status: 'owned'};
+  S.editingCar = v;
+  const sec = t => `<h3 class="wide" style="grid-column:1/-1;margin:6px 0 0">${t}</h3>`;
+  return `<form class="edit" id="vf">
+    ${field('name', 'Name', v.name, 'text', 'placeholder="2024 Nissan Murano"')}${field('year', 'Year', v.year, 'number')}${field('make', 'Make', v.make)}${field('model', 'Model', v.model)}
+    ${field('trim', 'Trim', v.trim)}${field('color', 'Color', v.color)}${field('vin', 'VIN', v.vin, 'text', 'maxlength="17"')}${field('plate', 'Plate', v.plate)}${field('state', 'State', v.state)}${field('owner', 'Owner / driver', v.owner)}
+    <label>Status<select name="status">${d.statuses.map(s => `<option ${v.status===s?'selected':''}>${s}</option>`).join('')}</select></label>${field('folder', 'Records folder', v.folder, 'text', 'title="the sub-folder of the records folder this car\'s files are in"')}
+    ${sec('Bought')}${field('acquired', 'Date', v.acquired, 'text', isoish)}${field('acquired_price', 'Price ($)', v.acquired_price, 'number', 'step="0.01"')}${field('acquired_from', 'From', v.acquired_from)}${field('acquired_miles', 'Odometer', v.acquired_miles, 'number')}
+    ${sec('Sold, traded or scrapped')}${field('disposed', 'Date', v.disposed, 'text', isoish)}${field('disposed_price', 'Price got ($)', v.disposed_price, 'number', 'step="0.01"')}${field('disposed_to', 'To', v.disposed_to)}${field('disposed_miles', 'Odometer', v.disposed_miles, 'number')}
+    ${sec('Oil change interval (empty = the default under ⚙)')}${field('oil_months', 'Months', v.oil_months, 'number', `placeholder="${d.settings.oil_months}"`)}${field('oil_miles', 'Miles', v.oil_miles, 'number', `placeholder="${d.settings.oil_miles}"`)}
+    <label class="wide">Notes<textarea name="notes" rows="2">${esc(v.notes||'')}</textarea></label></form>
+    <div class="row-actions">${v.id?'<button class="btn danger" data-act="delcar">Delete vehicle</button>':''}<span style="flex:1"></span><span class="small" id="vferr" style="color:var(--bad)"></span><button class="btn primary" data-act="savecar">Save</button></div>`;
+}
+function openCar(id){
+  const d = S.d, v = d.V[id], m = d.mileage[id] || {readings:[]};
+  const evs = d.events.filter(e => e.vehicle_id === id);
+  const dues = d.dues.filter(x => x.vehicle_id === id);
+  show(`<h2>${esc(v.name)} ${vstatus(v)}</h2><div class="muted small">${[v.vin && 'VIN ' + v.vin, v.plate && (v.state||'') + ' ' + v.plate, v.folder].filter(Boolean).map(esc).join(' · ')}</div>`,
+   `<div class="filters"><button class="btn" data-act="new" data-kind="service" data-car="${id}">＋ Service</button><button class="btn" data-act="new" data-kind="inspection" data-car="${id}">＋ Inspection</button><button class="btn" data-act="new" data-kind="registration" data-car="${id}">＋ Registration</button><button class="btn" data-act="new" data-kind="mileage" data-car="${id}">＋ Odometer</button><button class="btn" data-act="newtrip" data-car="${id}">＋ Trip</button><span style="flex:1"></span><button class="btn" data-act="editcar" data-car="${id}">Edit details</button></div>
+   ${dues.length ? `<h3>Coming up</h3>${dues.map(x => `<div class="due" data-${x.last_id?'ev':'newfor'}="${x.last_id||id}" data-what="${esc(x.what)}"><div>${statusTag(x.status)}</div><div class="w">${esc(x.what)}<div class="n">${x.note?esc(x.note):''}</div></div><div class="when">${fdate(x.due)}<div class="muted">${relDays(x.due)}</div></div></div>`).join('')}` : ''}
+   ${m.readings.length > 1 ? `<h3>Odometer</h3>${lineChart(m.readings, 180)}` : ''}
+   <h3>Records (${evs.length})</h3>${evTable(evs, ['date','kind','what','odo','cost','docs'])}`);
+}
+async function openDoc(id){
+  const x = await api(`/api/documents/${id}`), d = S.d;
+  const evs = d.events.filter(e => e.docs.includes(id));
+  show(`<h2>${esc(x.title)}</h2><div class="muted small">${esc(x.path)}</div>`, `<div class="docview"><div>${docPane([id])}</div><div>
+    <form class="edit" id="docf" style="grid-template-columns:1fr">
+     <label>Vehicle${carSelect('vehicle_id', x.vehicle_id, '— none —', '').replace('data-f="vehicle_id"', 'name="vehicle_id"')}</label>
+     <label>Kind<select name="kind">${Object.entries(d.kinds).map(([k,l]) => `<option value="${k}" ${x.kind===k?'selected':''}>${esc(l)}</option>`).join('')}</select></label>
+     ${field('date', 'Date', x.date, 'text', isoish)}${field('title', 'Title', x.title)}</form>
+    <div class="row-actions"><a class="btn" href="/file/${id}?dl=1">⬇ Download</a><button class="btn" data-act="savedoc" data-id="${id}">Save</button></div>
+    <h3>On these records</h3>${evs.length ? evs.map(e => `<div class="hit" data-ev="${e.id}">${fdate(e.date)} · ${esc(e.title||kindName(e.kind))}</div>`).join('') : '<p class="muted small">None yet.</p>'}
+    <button class="btn" data-act="recfromdoc" data-id="${id}">＋ Make a record from this document</button>
+    ${x.text ? `<h3>Text</h3><div class="doctext">${esc(x.text.slice(0, 20000))}</div>` : '<p class="hint">A scan with no text: only its name is searchable.</p>'}
+  </div></div>`);
+}
+function openPrefs(){
+  const s = S.d.settings, yr = new Date().getFullYear();
+  const years = [...new Set([...Object.keys(s.mileage_rates||{}), String(yr), String(yr+1)])].sort();
+  show('<h2>Settings</h2>', `<form class="edit" id="pf">
+    ${field('inspection_months', 'Inspection good for (months)', s.inspection_months, 'number')}${field('registration_months', 'Registration good for (months)', s.registration_months, 'number')}
+    ${field('oil_months', 'Oil change every (months)', s.oil_months, 'number')}${field('oil_miles', 'Oil change every (miles)', s.oil_miles, 'number')}
+    ${field('soon_days', '"Due soon" means within (days)', s.soon_days, 'number')}
+    <h3 style="grid-column:1/-1;margin:6px 0 0">Work mileage rate ($ per mile)</h3>
+    ${years.map(y => field('rate_' + y, y, s.mileage_rates?.[y], 'number', 'step="0.001" min="0"')).join('')}</form>
+    <p class="hint">Use the rate your employer reimburses, or the IRS standard business rate for that year. Check it before filing anything.</p>
+    <div class="row-actions"><a class="btn" href="/api/export">⬇ Back up everything (JSON)</a><span style="flex:1"></span><span class="small" id="pferr" style="color:var(--bad)"></span><button class="btn primary" data-act="saveprefs">Save</button></div>
+    ${S.d.last_scan ? `<p class="hint">Last scan of ${esc(S.d.last_scan.root||'')}: ${esc(Object.entries(S.d.last_scan.counts||{}).map(([k,v]) => v + ' ' + k.replace('_',' ')).join(', ') || 'nothing new')}</p>` : ''}`);
+}
+
+// ---- search -----------------------------------------------------------------------------------
+async function doSearch(q){
+  if(!q.trim()) return render();
+  const r = await api('/api/search?q=' + encodeURIComponent(q));
+  const hl = s => esc(s).replace(/\[\[/g, '<mark>').replace(/\]\]/g, '</mark>');
+  $('#main').innerHTML = `<div class="panel"><h2>Records (${r.events.length})</h2>${evTable(r.events, ['date','car','kind','what','cost','docs'], {empty:'No records match.'})}</div>
+   ${r.trips.length ? `<div class="panel"><h2>Trips (${r.trips.length})</h2>${r.trips.map(t => `<div class="hit" data-trip="${t.id}">${fdate(t.date)} · ${esc(t.destination||'')} · ${mi(t.miles)} mi · ${esc(t.reason||'')}</div>`).join('')}</div>` : ''}
+   <div class="panel"><h2>Documents (${r.documents.length})</h2>${r.documents.map(x => `<div class="hit" data-doc="${x.id}"><b>${esc(x.title)}</b> <span class="muted small">${fdate(x.date)} · ${esc(car(x.vehicle_id))}</span><div class="small muted">${hl(x.snip||x.path)}</div></div>`).join('') || '<div class="empty">No documents match.</div>'}</div>`;
+  bind($('#main'));
+}
+
+// ---- events -----------------------------------------------------------------------------------
+function sortTable(th){
+  const tb = th.closest('table').tBodies[0], i = [...th.parentNode.children].indexOf(th), dir = th.dataset.dir === 'a' ? 'd' : 'a';
+  th.parentNode.querySelectorAll('th').forEach(x => delete x.dataset.dir); th.dataset.dir = dir;
+  const val = tr => { const t = tr.children[i]?.innerText.trim() || ''; const n = parseFloat(t.replace(/[$,]/g,'')); return /^[$\d,.\-]+/.test(t) && !isNaN(n) && !/[A-Za-z]{3}/.test(t) ? n : (Date.parse(t) || t.toLowerCase()); };
+  [...tb.rows].sort((a,b) => { const x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * (dir === 'a' ? 1 : -1); }).forEach(r => tb.appendChild(r));
+}
+function bind(root){
+  bindCharts(root);
+  root.querySelectorAll('[data-f]').forEach(el => el.onchange = () => { S.f[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; render(); });
+}
+document.addEventListener('click', async ev => {
+  const t = ev.target.closest('[data-tab],[data-go],[data-kind].chip,[data-act],[data-ev],[data-trip],[data-car],[data-doc],[data-ok],[data-delev],[data-unlink],[data-newfor],th[data-sort]');
+  if(!t) return;
+  const ds = t.dataset;
+  if(t.matches('th[data-sort]')) return sortTable(t);
+  if(t.tagName === 'A' && !ds.doc && !ds.act) return;
+  ev.preventDefault();
+  try {
+    if(ds.tab) return go(ds.tab);
+    if(ds.go) return go(ds.go);
+    if(t.matches('.chip[data-kind]')){ S.f.tkind = ds.kind; return render(); }
+    if(ds.ok){ await api(`/api/events/${ds.ok}`, {method:'POST', body:{needs_review:0}}); return refresh(); }
+    if(ds.delev){ if(confirm('Delete this record? The document stays.')){ await api(`/api/events/${ds.delev}`, {method:'DELETE'}); refresh(); } return; }
+    if(ds.unlink){ const e = S.editing; await api(`/api/events/${e.id}/docs`, {method:'POST', body:{doc_id:+ds.unlink, on:false}}); await load(); return editEvent(S.d.E[e.id]); }
+    if(ds.act){
+      const a = ds.act;
+      if(a === 'new') return editEvent(null, {kind: ds.kind, ...(ds.car ? {vehicle_id: +ds.car} : {}), ...(ds.kind==='mileage'?{title:'Odometer reading'}:{})});
+      if(a === 'newtrip') return editTrip(ds.car ? {date: today(), purpose: 'work', vehicle_id: +ds.car} : null);
+      if(a === 'saveev') return saveEvent();
+      if(a === 'delev'){ if(confirm('Delete this record? Its documents stay.')){ await api(`/api/events/${S.editing.id}`, {method:'DELETE'}); dlg.close(); refresh(); } return; }
+      if(a === 'savetrip') return saveTrip();
+      if(a === 'deltrip'){ if(confirm('Delete this trip?')){ await api(`/api/trips/${S.editingTrip.id}`, {method:'DELETE'}); dlg.close(); refresh(); } return; }
+      if(a === 'newcar') return show('<h2>New vehicle</h2>', editCar(null));
+      if(a === 'editcar') return show(`<h2>${esc(car(+ds.car))}</h2>`, editCar(S.d.V[+ds.car]));
+      if(a === 'savecar'){ const v = S.editingCar; try { await api(v.id ? `/api/vehicles/${v.id}` : '/api/vehicles', {method:'POST', body: formData($('#vf'))}); dlg.close(); refresh(); } catch(e){ $('#vferr').textContent = e.message; } return; }
+      if(a === 'delcar'){ if(confirm('Delete this vehicle? Its records and documents stay, with no vehicle.')){ await api(`/api/vehicles/${S.editingCar.id}`, {method:'DELETE'}); dlg.close(); refresh(); } return; }
+      if(a === 'savedoc'){ await api(`/api/documents/${ds.id}`, {method:'POST', body: formData($('#docf'))}); await load(); return openDoc(+ds.id); }
+      if(a === 'recfromdoc'){ const x = S.d.D[+ds.id]; return editEvent(null, {kind: x.kind==='other'?'service':x.kind, vehicle_id: x.vehicle_id, date: x.date, docs:[x.id], title: ''}); }
+      if(a === 'reviewall'){ if(confirm(`Mark all ${review().length} records as checked?`)){ for(const e of review()) await api(`/api/events/${e.id}`, {method:'POST', body:{needs_review:0}}); refresh(); } return; }
+      if(a === 'saveprefs'){ const o = formData($('#pf')), rates = {}; for(const k in o) if(k.startsWith('rate_')){ if(o[k] !== '') rates[k.slice(5)] = o[k]; delete o[k]; }
+        o.mileage_rates = rates; try { await api('/api/settings', {method:'POST', body:o}); dlg.close(); refresh(); } catch(e){ $('#pferr').textContent = e.message; } return; }
+      if(a === 'refresh') return refresh();
+    }
+    if(ds.doc) return openDoc(+ds.doc);
+    if(ds.ev) return editEvent(S.d.E[+ds.ev]);
+    if(ds.trip) return editTrip(S.d.trips.find(x => x.id === +ds.trip));
+    if(ds.newfor){ const k = {Inspection:'inspection', Registration:'registration', 'Oil change':'service'}[ds.what] || 'service'; return editEvent(null, {kind:k, vehicle_id:+ds.newfor, title: ds.what === 'Oil change' ? 'Oil change' : ''}); }
+    if(ds.car) return openCar(+ds.car);
+  } catch(err){ alert(err.message); }
+});
+$('#dlg-close').onclick = () => dlg.close();
+$('#add').onclick = () => editEvent(null);
+$('#addtrip').onclick = () => editTrip(null);
+$('#prefs').onclick = openPrefs;
+$('#rescan').onclick = async () => { try { await api('/api/scan', {method:'POST'}); $('#rescan').textContent = '⟳ Reading…'; setTimeout(async () => { $('#rescan').textContent = '⟳ Rescan'; refresh(); }, 4000); } catch(e){ alert(e.message); } };
+let qt; $('#q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => doSearch($('#q').value), 250); };
+$('#theme').onclick = () => { const r = document.documentElement, dark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const cur = r.dataset.theme || (dark ? 'dark' : 'light'); r.dataset.theme = cur === 'dark' ? 'light' : 'dark'; localStorage.theme = r.dataset.theme; };
+if(localStorage.theme) document.documentElement.dataset.theme = localStorage.theme;
+window.onhashchange = () => { const t = location.hash.slice(1); if(t && t !== S.tab){ S.tab = t; render(); } };
+render().catch(e => { $('#main').innerHTML = `<div class="empty">Could not load: ${esc(e.message)}</div>`; });
+</script>
+</body>
+</html>

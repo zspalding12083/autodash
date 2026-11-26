@@ -1,0 +1,94 @@
+<p align="left">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/brand/zs-logo-horizontal-dark-bg.svg">
+    <img alt="ZS Tech | Zachary Spalding Technology Services" src="assets/brand/zs-logo-horizontal-light-bg.svg" height="64">
+  </picture>
+</p>
+
+# autodash
+
+A self-hosted dashboard for your vehicle records: every car you've owned, with its purchase and
+sale, service, inspections, registrations, titles, loans, insurance and accidents, plus a trip and
+mileage log. Point it at the folder where you keep your car paperwork and it builds the history
+from the file names. Python standard library and SQLite only, no other dependencies. Made in the
+same style as [healthdash](https://github.com/zspalding12083/healthdash).
+
+## What it does
+
+- **Reads your records folder** without changing it. Each sub-folder named like
+  `2024_nissan_murano` or `1998_Honda_CRV_crushed` becomes a vehicle (with typos such as
+  "Nissian" understood). Each file becomes a dated document of that car, sorted by what its name
+  says: `2026_04_06_oil_change_murano.pdf` is an oil change on 6 Apr 2026,
+  `09212016_..._Plates_Destroyed.pdf` is plates turned in on 21 Sep 2016, and a file named after a
+  VIN puts that VIN on the car. Files that describe one event become one record: three invoices
+  from the same visit, a car's purchase paperwork, or every document from one accident.
+- **Needs review**: each record made from a file name waits for you to add the cost, the mileage
+  and anything else the name couldn't say, with the document open beside the form.
+- **Overview**: what's coming due for each car you own (inspection, registration, oil change by
+  date *or* miles, insurance and warranty expiry), a card for every vehicle, and upkeep spending
+  by year.
+- **Service, Inspection & registration, Purchases & sales**: tables you can sort and edit. The
+  purchases table shows what each car cost to own: price paid, minus price got, plus every upkeep
+  cost, over the years it was kept.
+- **Trips**: log work or personal trips with miles or start and end odometer readings. Work miles
+  are totalled per year at a rate you set, and the log exports to CSV for reimbursement or taxes.
+- **Mileage**: every odometer reading from service, inspection, trips, and purchase and sale,
+  shown as a chart. From these it works out the miles a year, an estimate of today's odometer
+  (used for oil-change-by-miles) and the miles driven each year.
+- **Documents and search**: every file, openable in the page. Text inside PDFs is searchable;
+  scans without text are found by name.
+- **Backup**: ⚙ → *Back up everything* downloads all records, trips and settings as JSON.
+
+Everything stays on your own machine. Nothing is sent anywhere.
+
+## Try it
+
+```bash
+python3 -m autodash demo                  # made-up sample data, http://127.0.0.1:9390
+python3 -m unittest                       # tests
+```
+
+## Use it on your records
+
+```bash
+python3 -m autodash serve --records ~/Documents/Auto
+```
+
+Then open http://127.0.0.1:9390. The database goes in `~/.local/share/autodash/auto.db` (keep it on local disk, not a network share). To let
+other devices on your network open it, add `--host 0.0.0.0`. Defaults can live in
+`data/local.json` (see `sample/local.example.json`).
+
+As a service on a Linux machine that holds the records:
+
+```bash
+sudo deploy/install.sh /home/you/Documents/Auto 9390 "Our Cars"
+```
+
+**⟳ Rescan** (or the next start) picks up files added to the folder. Changes you make in the page
+are kept: a rescan never overwrites a record or a document you have filed.
+
+## Naming files so they're read well
+
+`YYYY_MM_DD_what_car.pdf` works best, for example `2026_09_18_Murano_Oil_Change.pdf`. Words it
+knows include oil change, tires, brakes, inspection, registration, plates, title, bill of sale,
+purchase, receipt, sticker, financing, lien release, paid off, insurance, accident, estimate,
+warranty, carfax and manual. A folder's date counts for the files in it (`Apr_2023/`,
+`01262015_auto_accident/`).
+
+## What it does not do
+
+- **It guesses, and can be wrong.** Dates and kinds come from file names, and amounts and mileage
+  from any text in a PDF. The original document is the record. Scans have no text unless you OCR
+  them first.
+- **Due dates are estimates.** Inspection and registration expiry come from your intervals
+  (12 and 24 months by default, under ⚙) unless you enter the date from the sticker.
+- **No accounts.** It listens only on this computer unless you start it with `--host 0.0.0.0`.
+  On a home network anyone who can reach it can see and change it. Do not expose it to the
+  internet. Changes are only accepted from the dashboard's own page, and look-alike domains are
+  refused (DNS rebinding).
+- **Not tax advice.** The mileage rate is whatever you enter. Check your employer's rate or the
+  IRS rate for the year.
+
+## License
+
+MIT. A ZS Tech (Zachary Spalding Technology Services) project.

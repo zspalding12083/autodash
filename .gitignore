@@ -1,0 +1,21 @@
+# Never commit personal records or the database
+data/
+*.db
+*.db-*
+*.sqlite*
+*.pdf
+*.PDF
+*.jpg
+*.JPG
+*.jpeg
+*.png
+*.heic
+*.xlsx
+*.csv
+__pycache__/
+*.pyc
+.DS_Store
+deploy/local.env
+# demo screenshots (made-up sample data only)
+!docs/*.png
+.claude/
