@@ -24,6 +24,7 @@ def main(argv=None):
     s.add_argument('--title', default=config.TITLE)
     s.add_argument('--allow-host', action='append', default=[], help='a domain name the dashboard is opened by')
     s.add_argument('--no-scan', action='store_true', help='do not read the records folder at start')
+    s.add_argument('--rescan-minutes', type=int, default=60, help='read the folder again this often for new files (0 = never)')
 
     c = sub.add_parser('scan', help='read the records folder into the database and exit')
     c.add_argument('--db', default=config.DB)
@@ -40,7 +41,8 @@ def main(argv=None):
         if a.records and not os.path.isdir(a.records):
             raise SystemExit(f'no records folder at {a.records}')
         os.makedirs(os.path.dirname(os.path.abspath(a.db)), exist_ok=True)
-        serve(a.db, a.port, a.records, host=a.host, title=a.title, allow_hosts=a.allow_host, scan_first=not a.no_scan)
+        serve(a.db, a.port, a.records, host=a.host, title=a.title, allow_hosts=a.allow_host, scan_first=not a.no_scan,
+              rescan_minutes=a.rescan_minutes)
     elif a.cmd == 'scan':
         from .scan import scan
         from .store import Store

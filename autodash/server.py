@@ -257,11 +257,18 @@ class Rescan:
             self.running = False
 
 
-def serve(db, port, records=None, host='127.0.0.1', title='Auto Records', allow_hosts=(), scan_first=True, store=None):
+def serve(db, port, records=None, host='127.0.0.1', title='Auto Records', allow_hosts=(), scan_first=True, store=None,
+          rescan_minutes=60):
     store = store or Store(db)
     rescan = Rescan(store, records) if records else None
     if rescan and scan_first:
         rescan.start()
+    if rescan and rescan_minutes:
+        def every():   # pick up files added to the records folder (only changed files are read)
+            while True:
+                threading.Event().wait(rescan_minutes * 60)
+                rescan.start()
+        threading.Thread(target=every, daemon=True).start()
     httpd = ThreadingHTTPServer((host, port), make_handler(store, records, title, allow_hosts, rescan))
     print(f'{title}: http://{"127.0.0.1" if host in ("127.0.0.1", "0.0.0.0") else host}:{port}')
     try:

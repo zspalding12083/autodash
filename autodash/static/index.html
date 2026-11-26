@@ -131,6 +131,9 @@ details.panel[open] summary{margin-bottom:10px}
   .ev{grid-template-columns:78px 10px 1fr}
   .hide-sm{display:none}
 }
+.brandwrap{display:flex;align-items:center;gap:10px;color:inherit;text-decoration:none}
+.zs{width:34px;height:34px;flex:none;border-radius:8px}
+footer.disc .zs{width:16px;height:16px;vertical-align:-3px;margin-right:4px;border-radius:4px}
 .k-service{background:var(--c-enc)}.k-inspection{background:var(--c-vax)}.k-registration{background:var(--c-test)}
 .k-purchase{background:var(--c-med)}.k-sale{background:var(--c-img)}.k-title{background:var(--c-fin)}.k-loan{background:var(--c-fin)}
 .k-insurance{background:var(--c-life)}.k-accident{background:var(--c-proc)}.k-warranty{background:var(--c-fin)}.k-mileage{background:var(--ink3)}.k-other{background:var(--ink3)}.k-trip{background:var(--accent)}
@@ -173,7 +176,7 @@ tfoot td{font-weight:650;border-top:1px solid var(--line);border-bottom:0}
 <body>
 <header>
   <div class="bar">
-    <div class="brand">__TITLE__<small id="span"></small></div>
+    <a class="brandwrap" href="#overview" data-go="overview" title="autodash · a ZS Tech project"><svg class="zs" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="25" fill="#0B1F3A"/><path d="M16 88 L43 64 L54 74 L76 51 L104 83" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 103 H49 L62 94 H88" fill="none" stroke="#5AA9FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 13 L89 29 L76 45 L63 29 Z" fill="#FFD60A"/></svg><div class="brand">__TITLE__<small id="span"></small></div></a>
     <input id="q" type="search" placeholder="Search: a shop, oil change, a word in any document, a trip…" autocomplete="off">
     <button class="btn primary" id="add" title="Add a service, inspection, registration or other record">＋ Record</button>
     <button class="btn" id="addtrip" title="Log a work or personal trip">＋ Trip</button>
@@ -184,7 +187,7 @@ tfoot td{font-weight:650;border-top:1px solid var(--line);border-bottom:0}
   <nav id="tabs"></nav>
 </header>
 <main id="main"><div class="empty">Loading…</div></main>
-<footer class="disc">Dates, kinds and amounts are guessed from file names and any text in the documents, and can be wrong: the original document is the record. Due dates are estimates from your intervals; check the sticker. A ZS Tech (Zachary Spalding Technology Services) project.</footer>
+<footer class="disc">Dates, kinds and amounts are guessed from file names and any text in the documents, and can be wrong: the original document is the record. Due dates are estimates from your intervals; check the sticker. <br><svg class="zs" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="25" fill="#0B1F3A"/><path d="M16 88 L43 64 L54 74 L76 51 L104 83" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 103 H49 L62 94 H88" fill="none" stroke="#5AA9FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 13 L89 29 L76 45 L63 29 Z" fill="#FFD60A"/></svg> autodash · A <b>ZS Tech</b> project · Zachary Spalding Technology Services.</footer>
 <dialog id="dlg"><div class="dlg-h"><div id="dlg-title"></div><button class="btn" id="dlg-close">Close</button></div><div class="dlg-b" id="dlg-body"></div></dialog>
 
 <script>

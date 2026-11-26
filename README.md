@@ -13,6 +13,8 @@ mileage log. Point it at the folder where you keep your car paperwork and it bui
 from the file names. Python standard library and SQLite only, no other dependencies. Made in the
 same style as [healthdash](https://github.com/zspalding12083/healthdash).
 
+![Overview tab, demo data](docs/overview.png)
+
 ## What it does
 
 - **Reads your records folder** without changing it. Each sub-folder named like
@@ -40,6 +42,13 @@ same style as [healthdash](https://github.com/zspalding12083/healthdash).
 - **Backup**: ⚙ → *Back up everything* downloads all records, trips and settings as JSON.
 
 Everything stays on your own machine. Nothing is sent anywhere.
+
+| Service | Mileage | Trips | Needs review |
+|---|---|---|---|
+| ![Service tab, demo data](docs/service.png) | ![Mileage tab, demo data](docs/mileage.png) | ![Trips tab, demo data](docs/trips.png) | ![Needs review tab, demo data](docs/review.png) |
+
+All screenshots use the made-up demo data (`python3 -m autodash demo`). `docs/social-preview.png`
+is the image GitHub shows when the repository link is shared.
 
 ## Try it
 
@@ -89,6 +98,27 @@ warranty, carfax and manual. A folder's date counts for the files in it (`Apr_20
 - **Not tax advice.** The mileage rate is whatever you enter. Check your employer's rate or the
   IRS rate for the year.
 
+## Layout
+
+```
+autodash/
+  scan.py       reads the records folder: vehicles from folder names, dates and kinds from file names
+  store.py      SQLite: vehicles, records, document links, trips, settings; full-text search
+  dues.py       what's coming due, odometer readings and mileage estimates
+  server.py     the web server and JSON API
+  demo.py       made-up sample data
+  static/index.html   the whole page (no build step, no outside scripts)
+deploy/         systemd service and install script
+tests/          unit tests (sample data only)
+docs/           screenshots
+```
+
 ## License
 
-MIT. A ZS Tech (Zachary Spalding Technology Services) project.
+MIT, see [LICENSE](LICENSE). The ZS Tech mark files in `assets/brand/` are not covered by the MIT
+License: they are all rights reserved and may be used only to identify ZS Tech (Zachary Spalding
+Technology Services) and its projects.
+
+---
+
+<img src="assets/brand/zs-mark.svg" alt="" height="20" align="top"> A **ZS Tech** project · Zachary Spalding Technology Services · [zspalding12083](https://github.com/zspalding12083). Systems · Networks · Cloud · Open source.
