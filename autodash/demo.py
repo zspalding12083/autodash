@@ -79,6 +79,34 @@ def load_sample(store, root):
         store.save_trip({'vehicle_id': civic['id'], 'date': (t - timedelta(days=20 + i * 37)).isoformat(),
                          'origin': 'Home', 'destination': dest, 'miles': miles, 'round_trip': 1,
                          'purpose': purpose, 'reason': reason})
+    # fill-ups every 8-12 days for two years, at changing prices, one of them partial
+    import random
+    rnd = random.Random(7)
+    odo, day, owed = 51500, t - timedelta(days=730), 0.0
+    while day < t:
+        miles = rnd.randint(270, 330)
+        odo += miles
+        partial = rnd.random() < 0.06
+        used = miles / rnd.uniform(29.5, 34.5) + owed   # a partial fill leaves the rest for the next one
+        gal = round(used * (0.55 if partial else 1), 3)
+        owed = used - gal
+        ppg = round(3.05 + 0.35 * ((day.month in (5, 6, 7, 8)) * 1) + rnd.uniform(-0.12, 0.12), 3)
+        store.save_event({'vehicle_id': civic['id'], 'kind': 'fuel', 'date': day.isoformat(), 'title': 'Fuel',
+                          'odometer': odo, 'gallons': gal, 'cost': round(gal * ppg, 2), 'partial': int(partial),
+                          'vendor': rnd.choice(['Stewart\'s Shops', 'Sunoco', 'Mobil', 'Costco Gas']),
+                          'items': 'Regular'})
+        day += timedelta(days=rnd.randint(8, 12))
+    month = date(t.year - 1, 1, 15)
+    while month < t:
+        store.save_event({'vehicle_id': civic['id'], 'kind': 'insurance', 'date': month.isoformat(), 'title': 'Insurance payment',
+                          'cost': 118.40, 'vendor': 'Example Mutual'})
+        store.save_event({'vehicle_id': civic['id'], 'kind': 'tolls', 'date': month.replace(day=28).isoformat(),
+                          'title': 'E-ZPass', 'cost': round(rnd.uniform(9, 42), 2), 'vendor': 'E-ZPass'})
+        month = date(month.year + (month.month == 12), month.month % 12 + 1, 15)
+    store.save_event({'vehicle_id': civic['id'], 'kind': 'wash', 'date': (t - timedelta(days=40)).isoformat(),
+                      'title': 'Car wash', 'cost': 18.00, 'vendor': 'Example Wash'})
+    store.save_event({'vehicle_id': civic['id'], 'kind': 'parts', 'date': (t - timedelta(days=95)).isoformat(),
+                      'title': 'Wiper blades', 'cost': 36.98, 'vendor': 'AutoZone'})
     # one reviewed, one left for the Needs review tab
     for e in store.events():
         if e['kind'] in ('service', 'inspection', 'registration') and e['vehicle_id'] == civic['id'] and e['date'] < '2025-04':

@@ -75,13 +75,18 @@ RULES = [
     (r'remove|crush|junk|scrap|salvage', 'sale', 'Vehicle removed (scrapped)'),
     (r'bill.?of.?sale|bill.?sale|purchase|receipt|recepit|sticker|dealer.?disclosure|agreement|buyers.?guide', 'purchase', 'Purchase'),
     (r'carfax|car.?fax|vin.?decode|original.?owner|cert.?used|history', 'other', 'Vehicle history'),
+    (r'(?:^|_)gas(?:_|$)|fuel|gasoline|fill.?up', 'fuel', 'Fuel'),
+    (r'toll|e.?z.?pass|parking', 'tolls', 'Tolls & parking'),
+    (r'car.?wash|detail', 'wash', 'Wash & detail'),
+    (r'(?:^|_)tax|dmv.?fee|(?:^|_)fees?(?:_|$)', 'tax', 'Taxes & fees'),
+    (r'parts?(?:_|$)|accessor|autozone|advance.?auto|napa', 'parts', 'Parts & accessories'),
     (r'manual', 'other', "Owner's manual"),
     (r'abstract|license|course|cert', 'other', 'Driver record'),
     (r'invoice|service|bill|report', 'service', 'Service'),
 ]
 ALSO = [(r'inspection', 'inspection', 'State inspection'), (r'oil', 'service', 'Oil change')]
 EVENT_KINDS = {'service', 'inspection', 'registration', 'purchase', 'sale', 'title', 'loan', 'insurance',
-               'accident', 'warranty'}
+               'accident', 'warranty', 'fuel', 'tolls', 'wash', 'parts', 'tax'}
 
 
 def _valid(y, m=None, d=None):

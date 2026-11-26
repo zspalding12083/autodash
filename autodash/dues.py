@@ -156,3 +156,47 @@ def mileage(vehicles, events, trips, today=None):
                 info['by_year'][b] = max(years[b]) - max(years[a])
         out[v['id']] = info
     return out
+
+
+def fuel_stats(vehicles, events):
+    """{vehicle_id: {fills: {event id: mpg}, avg_mpg, last_mpg, best_mpg, worst_mpg, gallons, cost,
+    cost_per_mile, miles}}. MPG is worked out tank to tank: the miles from one full fill-up to the
+    next, over all the gallons put in after the first (so a partial fill counts toward the next
+    full one). Fill-ups with no odometer reading only count toward gallons and cost."""
+    out = {}
+    for v in vehicles:
+        fills = sorted((e for e in events if e['vehicle_id'] == v['id'] and e['kind'] == 'fuel' and parse(e['date'])),
+                       key=lambda e: (parse(e['date']), e.get('odometer') or 0, e['id']))
+        if not fills:
+            continue
+        mpg = {}
+        last_full, pending = None, 0.0
+        tot_mi = tot_gal = 0.0
+        for e in fills:
+            gal = e.get('gallons') or 0
+            if e.get('odometer') is None:
+                pending += gal   # no reading: the next full tank's gallons still include it
+                continue
+            pending += gal
+            if not e.get('partial'):
+                if last_full is not None and e['odometer'] > last_full and pending > 0:
+                    miles = e['odometer'] - last_full
+                    mpg[e['id']] = round(miles / pending, 1)
+                    tot_mi += miles
+                    tot_gal += pending
+                last_full, pending = e['odometer'], 0.0
+        gallons = sum(e.get('gallons') or 0 for e in fills)
+        cost = sum(e.get('cost') or 0 for e in fills)
+        odos = [e['odometer'] for e in fills if e.get('odometer') is not None]
+        span = (max(odos) - min(odos)) if len(odos) > 1 else 0
+        # fuel bought before the last reading moved the car over that span; the last fill-up's
+        # gallons are still in the tank
+        last_cost = (fills[-1].get('cost') or 0) if fills[-1].get('odometer') is not None else 0
+        vals = list(mpg.values())
+        out[v['id']] = {
+            'fills': mpg, 'avg_mpg': round(tot_mi / tot_gal, 1) if tot_gal else None,
+            'last_mpg': vals[-1] if vals else None, 'best_mpg': max(vals) if vals else None,
+            'worst_mpg': min(vals) if vals else None, 'gallons': round(gallons, 2), 'cost': round(cost, 2),
+            'miles': span, 'cost_per_mile': round((cost - last_cost) / span, 3) if span else None,
+        }
+    return out

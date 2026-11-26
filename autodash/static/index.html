@@ -87,6 +87,7 @@ td.nowrap{white-space:nowrap}
 .hit{padding:10px 6px;border-bottom:1px solid var(--line2);cursor:pointer}.hit:hover{background:var(--line2)}
 .hit mark{background:var(--warn-soft);color:inherit;padding:0 1px;border-radius:2px}
 .btn{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:6px 12px;cursor:pointer}
+a.btn{text-decoration:none;color:inherit;display:inline-block}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .btn.danger{color:var(--bad)}
 dialog{border:0;border-radius:14px;padding:0;width:min(1000px,96vw);max-height:92vh;background:var(--panel);color:var(--ink);box-shadow:0 10px 40px rgba(0,0,0,.3)}
@@ -136,6 +137,7 @@ details.panel[open] summary{margin-bottom:10px}
 footer.disc .zs{width:16px;height:16px;vertical-align:-3px;margin-right:4px;border-radius:4px}
 .k-service{background:var(--c-enc)}.k-inspection{background:var(--c-vax)}.k-registration{background:var(--c-test)}
 .k-purchase{background:var(--c-med)}.k-sale{background:var(--c-img)}.k-title{background:var(--c-fin)}.k-loan{background:var(--c-fin)}
+.k-fuel{background:#c26a1b}.k-tolls{background:var(--c-test)}.k-wash{background:var(--c-vax)}.k-parts{background:var(--c-enc)}.k-tax{background:var(--c-fin)}
 .k-insurance{background:var(--c-life)}.k-accident{background:var(--c-proc)}.k-warranty{background:var(--c-fin)}.k-mileage{background:var(--ink3)}.k-other{background:var(--ink3)}.k-trip{background:var(--accent)}
 .cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
 .car{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--panel);cursor:pointer;box-shadow:var(--shadow)}
@@ -179,6 +181,7 @@ tfoot td{font-weight:650;border-top:1px solid var(--line);border-bottom:0}
     <a class="brandwrap" href="#overview" data-go="overview" title="autodash · a ZS Tech project"><svg class="zs" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="25" fill="#0B1F3A"/><path d="M16 88 L43 64 L54 74 L76 51 L104 83" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 103 H49 L62 94 H88" fill="none" stroke="#5AA9FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 13 L89 29 L76 45 L63 29 Z" fill="#FFD60A"/></svg><div class="brand">__TITLE__<small id="span"></small></div></a>
     <input id="q" type="search" placeholder="Search: a shop, oil change, a word in any document, a trip…" autocomplete="off">
     <button class="btn primary" id="add" title="Add a service, inspection, registration or other record">＋ Record</button>
+    <button class="btn" id="addfill" title="Log a fill-up">⛽ Fill-up</button>
     <button class="btn" id="addtrip" title="Log a work or personal trip">＋ Trip</button>
     <button class="btn" id="upl" title="Add PDFs or photos of receipts, titles, registrations…">⬆ Add files</button>
     <input type="file" id="uplf" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.tif,.tiff,.xlsx,.xls,.csv,.doc,.docx,.txt,application/pdf,image/*" hidden>
@@ -195,7 +198,7 @@ tfoot td{font-weight:650;border-top:1px solid var(--line);border-bottom:0}
 
 <script>
 'use strict';
-const TABS = [['overview','Overview'],['timeline','Timeline'],['service','Service'],['inspreg','Inspection & registration'],
+const TABS = [['overview','Overview'],['costs','Costs'],['fuel','Fuel'],['timeline','Timeline'],['service','Service'],['inspreg','Inspection & registration'],
   ['ownership','Purchases & sales'],['trips','Trips'],['mileage','Mileage'],['documents','Documents'],['review','Needs review']];
 const S = {tab: (location.hash||'#overview').slice(1), d: null, f: {}};
 const $ = s => document.querySelector(s);
@@ -205,7 +208,8 @@ const fdate = d => { if(!d) return ''; const [y,m,dd] = String(d).split('-'); re
 const money = n => n == null || n === '' ? '' : '$' + Number(n).toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2});
 const money0 = n => '$' + Math.round(n||0).toLocaleString();
 const mi = n => n == null || n === '' ? '' : Math.round(n).toLocaleString();
-const today = () => new Date().toISOString().slice(0,10);
+const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;  // local date, not UTC
+const today = () => iso(new Date());
 const toDate = d => { if(!d) return null; const p = String(d).split('-'); return new Date(+p[0], p[1]? +p[1]-1 : 6, p[2]? +p[2] : (p[1]?1:1)); };
 const days = d => Math.round((toDate(d) - toDate(today())) / 864e5);
 const SPEND_SKIP = new Set(['purchase','sale']);   // spending = running costs; the price paid is shown on its own
@@ -239,7 +243,7 @@ function go(tab){ S.tab = tab; location.hash = tab; $('#q').value = ''; render()
 async function render(){
   if(!S.d) await load();
   renderTabs();
-  const fn = {overview, timeline, service, inspreg, ownership, trips, mileage: mileageTab, documents, review: reviewTab}[S.tab] || overview;
+  const fn = {overview, costs, fuel, timeline, service, inspreg, ownership, trips, mileage: mileageTab, documents, review: reviewTab}[S.tab] || overview;
   $('#main').innerHTML = fn();
   bind($('#main'));
 }
@@ -271,7 +275,7 @@ function evTable(rows, cols, opts={}){
     date: ['Date', e => `<td class="nowrap">${fdate(e.date) || '<span class="muted">no date</span>'}</td>`],
     car: ['Vehicle', e => `<td>${esc(car(e.vehicle_id)) || '<span class="muted">—</span>'}</td>`],
     kind: ['Kind', e => `<td class="nowrap"><span class="dot k-${e.kind}" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px"></span>${esc(kindName(e.kind))}</td>`],
-    what: ['What', e => `<td><b style="font-weight:550">${esc(e.title||'')}</b>${e.needs_review?' <span class="tag warn">check</span>':''}${e.items?`<div class="small muted">${esc(e.items)}</div>`:''}</td>`],
+    what: ['What', e => `<td><b style="font-weight:550">${esc(e.title||'')}</b>${e.needs_review?' <span class="tag warn">check</span>':''}${e.kind==='fuel'&&e.gallons?`<div class="small muted">${e.gallons.toFixed(2)} gal${e.items?' · '+esc(e.items):''}</div>`:e.items?`<div class="small muted">${esc(e.items)}</div>`:''}</td>`],
     vendor: ['Shop / from', e => `<td class="hide-sm">${esc(e.vendor||'')}</td>`],
     odo: ['Miles', e => `<td class="num">${mi(e.odometer)}</td>`],
     expires: ['Expires', e => `<td class="nowrap">${fdate(e.expires || expiresGuess(e))}${!e.expires && expiresGuess(e) ? ' <span class="muted small">(est.)</span>':''}</td>`],
@@ -284,7 +288,8 @@ function evTable(rows, cols, opts={}){
     rows.map(e => `<tr class="click" data-ev="${e.id}">${cols.map(c => C[c][1](e)).join('')}</tr>`).join('') +
     `</tbody>${cols.includes('cost') && total ? `<tfoot><tr>${cols.map(c => c==='cost'?`<td class="money">${money(total)}</td>`:'<td></td>').join('')}</tr></tfoot>`:''}</table></div>`;
 }
-function addMonths(d, n){ const x = toDate(d); if(!x) return null; const y = new Date(x.getFullYear(), x.getMonth()+n+1, 0); return y.toISOString().slice(0,10); }
+function addMonthsDay(d, n){ const x = toDate(d); const day = x.getDate(); const y = new Date(x.getFullYear(), x.getMonth() + n, 1); y.setDate(Math.min(day, new Date(y.getFullYear(), y.getMonth()+1, 0).getDate())); return iso(y); }
+function addMonths(d, n){ const x = toDate(d); if(!x) return null; const y = new Date(x.getFullYear(), x.getMonth()+n+1, 0); return iso(y); }
 function expiresGuess(e){
   const s = S.d.settings;
   if(e.kind === 'inspection') return addMonths(e.date, s.inspection_months);
@@ -295,40 +300,47 @@ const byCar = (rows, f) => f ? rows.filter(r => r.vehicle_id === +f) : rows;
 const byYear = (rows, y) => y ? rows.filter(r => (r.date||'').startsWith(y)) : rows;
 
 // ---- charts -----------------------------------------------------------------------------
+function niceStep(v){ const p = Math.pow(10, Math.floor(Math.log10(v))); for(const m of [1,2,2.5,5,10]) if(m*p >= v) return m*p; return 10*p; }
+function niceAxis(lo, hi, n=4){ const step = niceStep(Math.max(hi - lo, 1e-9) / n); const a = Math.floor(lo / step) * step; let b = Math.ceil(hi / step) * step; if(b === a) b = a + step; return {min: a, max: b, step}; }
 function niceMax(v){ if(v <= 0) return 1; const p = Math.pow(10, Math.floor(Math.log10(v))); for(const m of [1,1.25,1.5,2,2.5,3,4,5,6,8,10]) if(m*p >= v) return m*p; return 10*p; }
-function barChart(pts, fmt, h=200){
+function barChart(pts, fmt, h=200, W=1100){
   // one series: a bar per period, hover for the value
   if(!pts.length) return '<div class="empty">No amounts yet.</div>';
-  const W = 720, L = 56, B = 24, T = 8, max = niceMax(Math.max(...pts.map(p => p.v))), n = pts.length;
-  const bw = (W - L) / n, w = Math.max(4, Math.min(48, bw - 6));
+  const L = 64, B = 24, T = 8, ax = niceAxis(0, Math.max(...pts.map(p => p.v), 1)), max = ax.max, n = pts.length;
+  const bw = (W - L) / n, w = Math.max(4, Math.min(56, bw - 6));
   const y = v => T + (h - T - B) * (1 - v / max);
   let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="bar chart">`;
-  for(let i = 0; i <= 4; i++){ const v = max * i / 4; s += `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v, true)}</text>`; }
+  for(let v = 0; v <= max + 1e-9; v += ax.step){ s += `<line class="grid" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v, true)}</text>`; }
   pts.forEach((p, i) => {
     const x = L + i*bw + (bw - w)/2, top = y(p.v), ht = Math.max(0, y(0) - top), r = Math.min(4, w/2, ht);
     const path = ht > 0 ? `M${x},${y(0)} V${top+r} Q${x},${top} ${x+r},${top} H${x+w-r} Q${x+w},${top} ${x+w},${top+r} V${y(0)} Z` : '';
     s += `<g data-tip="${esc(p.label)}|${esc(fmt(p.v))}${p.note?'|'+esc(p.note):''}"><rect class="hitbox" x="${L+i*bw}" y="${T}" width="${bw}" height="${h-T-B}"/><path class="bar" d="${path}"/></g>`;
-    if(n <= 16 || i % Math.ceil(n/16) === 0) s += `<text class="ax" x="${x+w/2}" y="${h-6}" text-anchor="middle">${esc(p.label)}</text>`;
+    if(n <= 24 || i % Math.ceil(n/24) === 0) s += `<text class="ax" x="${x+w/2}" y="${h-6}" text-anchor="middle">${esc(p.label)}</text>`;
   });
   s += `<line class="base" x1="${L}" x2="${W}" y1="${y(0)}" y2="${y(0)}"/></svg>`;
   return `<div class="chart">${s}<div class="tip"></div></div>`;
 }
-function lineChart(rs, h=220){
-  // odometer over time, one point per reading; hover shows the nearest reading
-  if(rs.length < 2) return '<div class="empty">Two or more odometer readings make a chart.</div>';
-  const W = 720, L = 64, B = 24, T = 10, R = 10;
+function lineChart(rs, h=240, o={}){
+  // one series over time, one point per reading; hover shows the nearest point
+  const val = o.val || (r => r.miles), fmt = o.fmt || mi, unit = o.unit ?? ' mi';
+  rs = rs.filter(r => val(r) != null && toDate(r.date));
+  if(rs.length < 2) return `<div class="empty">${o.empty || 'Two or more odometer readings make a chart.'}</div>`;
+  const W = o.W || 1100, L = 64, B = 24, T = 10, R = 10;
   const ts = rs.map(r => toDate(r.date).getTime()), t0 = Math.min(...ts), t1 = Math.max(...ts) || t0 + 1;
-  const max = niceMax(Math.max(...rs.map(r => r.miles))), min = 0;
-  const x = t => L + (W - L - R) * (t - t0) / ((t1 - t0) || 1), y = v => T + (h - T - B) * (1 - (v - min) / (max - min));
-  let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="odometer over time">`;
-  for(let i = 0; i <= 4; i++){ const v = max*i/4; s += `<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${mi(v)}</text>`; }
-  const y0 = new Date(t0).getFullYear(), y1 = new Date(t1).getFullYear(), step = Math.ceil((y1 - y0 + 1) / 8);
-  for(let yr = y0; yr <= y1; yr += step){ const t = new Date(yr, 0, 1).getTime(); if(t >= t0 && t <= t1) s += `<text class="ax" x="${x(t)}" y="${h-6}" text-anchor="middle">${yr}</text>`; }
-  s += `<line class="base" x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}"/>`;
-  s += `<path class="line" d="${rs.map((r,i) => (i?'L':'M') + x(ts[i]).toFixed(1) + ',' + y(r.miles).toFixed(1)).join(' ')}"/>`;
-  rs.forEach((r,i) => { s += `<circle class="dot" cx="${x(ts[i])}" cy="${y(r.miles)}" r="4"/>`; });
+  const vs = rs.map(val), hi = Math.max(...vs), lo = Math.min(...vs);
+  const ax = o.zero === false ? niceAxis(lo - (hi - lo) * 0.1, hi + (hi - lo) * 0.1) : niceAxis(0, hi);
+  const min = ax.min, max = ax.max;
+  const x = t => L + (W - L - R) * (t - t0) / ((t1 - t0) || 1), y = v => T + (h - T - B) * (1 - (v - min) / ((max - min) || 1));
+  let s = `<svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(o.label || 'chart over time')}">`;
+  for(let v = min; v <= max + 1e-9; v += ax.step){ s += `<line class="grid" x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L-6}" y="${y(v)+4}" text-anchor="end">${fmt(v, true)}</text>`; }
+  const y0 = new Date(t0).getFullYear(), y1 = new Date(t1).getFullYear();
+  if(y1 - y0 >= 1){ const step = Math.ceil((y1 - y0 + 1) / 8); for(let yr = y0; yr <= y1; yr += step){ const t = new Date(yr, 0, 1).getTime(); if(t >= t0 && t <= t1) s += `<text class="ax" x="${x(t)}" y="${h-6}" text-anchor="middle">${yr}</text>`; } }
+  if(y1 - y0 < 2){ const d = new Date(t0); d.setDate(1); d.setMonth(d.getMonth()+1); const every = Math.max(1, Math.round(((t1-t0)/2.63e9) / 8)); for(let i = 0; d.getTime() <= t1; i++, d.setMonth(d.getMonth()+1)) if(i % every === 0 && d.getMonth() !== 0) s += `<text class="ax" x="${x(d.getTime())}" y="${h-6}" text-anchor="middle">${MON[d.getMonth()]}</text>`; }
+  if(min === 0) s += `<line class="base" x1="${L}" x2="${W-R}" y1="${y(0)}" y2="${y(0)}"/>`;
+  s += `<path class="line" d="${rs.map((r,i) => (i?'L':'M') + x(ts[i]).toFixed(1) + ',' + y(val(r)).toFixed(1)).join(' ')}"/>`;
+  if(rs.length <= 80) rs.forEach((r,i) => { s += `<circle class="dot" cx="${x(ts[i])}" cy="${y(val(r))}" r="4"/>`; });
   s += `<line class="xh" y1="${T}" y2="${h-B}" x1="-10" x2="-10"/><rect class="hitbox lc" x="${L}" y="${T}" width="${W-L-R}" height="${h-T-B}"/></svg>`;
-  const pts = JSON.stringify(rs.map((r,i) => [x(ts[i]), fdate(r.date), mi(r.miles), r.title || r.source]));
+  const pts = JSON.stringify(rs.map((r,i) => [x(ts[i]), fdate(r.date), fmt(val(r)) + unit, r.title || r.source || '']));
   return `<div class="chart" data-pts='${esc(pts)}' data-w="${W}">${s}<div class="tip"></div></div>`;
 }
 function bindCharts(root){
@@ -347,7 +359,7 @@ function bindCharts(root){
         const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) * (+ch.dataset.w / r.width);
         const p = pts.reduce((a,b) => Math.abs(b[0]-sx) < Math.abs(a[0]-sx) ? b : a);
         xh.setAttribute('x1', p[0]); xh.setAttribute('x2', p[0]); xh.style.visibility = 'visible';
-        place(ev, `<b>${p[2]} mi</b><br>${p[1]}<div class="muted small">${esc(p[3]||'')}</div>`);
+        place(ev, `<b>${esc(p[2])}</b><br>${p[1]}<div class="muted small">${esc(p[3]||'')}</div>`);
       });
       hb.addEventListener('mouseleave', () => { tip.style.display = 'none'; xh.style.visibility = 'hidden'; });
     }
@@ -403,6 +415,82 @@ function carCard(v){
       <div>Last service</div><div>${lastSvc ? fdate(lastSvc.date) + ' · ' + esc(lastSvc.title) : '—'}</div>
       <div>Upkeep</div><div>${money0(spent)} <span class="muted">· ${evs.length} records</span></div>
     </div></div>`;
+}
+
+// ---- Costs ------------------------------------------------------------------------------------
+const costRows = () => S.d.events.filter(e => e.cost != null && !SPEND_SKIP.has(e.kind));
+function costs(){
+  const f = S.f, d = S.d, now = new Date(), thisYr = String(now.getFullYear());
+  const all = byCar(costRows(), f.ccar), rows = byYear(all, f.cyear);
+  const total = rows.reduce((a,e) => a + e.cost, 0);
+  const ys = yearsOf(all);
+  // months the period covers, for a monthly average
+  let months = 12;
+  if(f.cyear === thisYr) months = now.getMonth() + 1;
+  else if(!f.cyear && rows.length){ const first = toDate([...rows].sort((a,b) => (a.date||'9').localeCompare(b.date||'9'))[0].date); months = Math.max(1, (now.getFullYear()-first.getFullYear())*12 + now.getMonth()-first.getMonth() + 1); }
+  // miles driven in the period, from the odometer readings
+  const milesIn = vid => { const m = d.mileage[vid]; if(!m) return 0; if(!f.cyear){ const r = m.readings; return r.length > 1 ? r[r.length-1].miles - r[0].miles : 0; } return m.by_year?.[f.cyear] || 0; };
+  const cars = f.ccar ? [+f.ccar] : d.vehicles.map(v => v.id);
+  const miles = cars.reduce((a, id) => a + milesIn(id), 0);
+  const byKind = {}; rows.forEach(e => byKind[e.kind] = (byKind[e.kind]||0) + e.cost);
+  const kinds = Object.entries(byKind).sort((a,b) => b[1]-a[1]);
+  const fuelCost = byKind.fuel || 0;
+  const qs = new URLSearchParams({...(f.cyear?{year:f.cyear}:{}), ...(f.ccar?{vehicle:f.ccar}:{})});
+  let h = `<div class="filters">${carSelect('ccar', f.ccar)}${yearSelect('cyear', f.cyear, ys.includes(thisYr) ? ys : [thisYr, ...ys])}<span style="flex:1"></span>
+    <a class="btn" href="/api/costs.csv?${qs}">⬇ CSV</a><button class="btn" data-act="newfill">⛽ Fill-up</button><button class="btn primary" data-act="new" data-kind="tolls">＋ Expense</button></div>
+    <div class="tiles"><div class="tile"><b>${money0(total)}</b><span>${f.cyear ? 'spent in ' + f.cyear : 'spent in all'}${f.ccar ? ' on ' + esc(car(+f.ccar)) : ''}</span></div>
+     <div class="tile"><b>${money0(total / months)}</b><span>a month on average</span></div>
+     <div class="tile"><b>${miles > 100 ? '$' + (total / miles).toFixed(2) : '—'}</b><span>per mile${miles > 100 ? ` (${mi(miles)} mi driven)` : ' (needs odometer readings)'}</span></div>
+     <div class="tile"><b>${money0(fuelCost)}</b><span>on fuel${total ? ` · ${Math.round(fuelCost/total*100)}% of costs` : ''}</span></div></div>`;
+  if(!rows.length) return h + `<div class="panel"><div class="empty">No costs yet. Add a cost to service records, or add fill-ups and expenses.</div></div>`;
+  // chart: months of the chosen year, or years
+  let pts;
+  if(f.cyear){ pts = MON.map((m,i) => ({label: m, v: rows.filter(e => +e.date?.slice(5,7) === i+1).reduce((a,e) => a + e.cost, 0)})); }
+  else { const by = {}; rows.forEach(e => { const y = (e.date||'').slice(0,4); if(y) by[y] = (by[y]||0) + e.cost; }); const k = Object.keys(by).sort(); pts = []; for(let y = +k[0]; y <= +k[k.length-1]; y++) pts.push({label: String(y), v: by[y]||0}); }
+  h += `<div class="panel"><h2>${f.cyear ? 'Costs by month, ' + f.cyear : 'Costs by year'}</h2>${barChart(pts, (v, ax) => ax ? money0(v) : money(v))}</div>`;
+  h += `<div class="split"><div class="panel"><h2>By category</h2><table><thead><tr><th>Category</th><th class="money">Cost</th><th class="money">Share</th></tr></thead><tbody>${kinds.map(([k,v]) => `<tr class="click" data-costkind="${k}"><td><span class="dot k-${k}" style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px"></span>${esc(kindName(k))}</td><td class="money">${money(v)}</td><td class="money">${Math.round(v/total*100)}%</td></tr>`).join('')}</tbody><tfoot><tr><td>Total</td><td class="money">${money(total)}</td><td></td></tr></tfoot></table></div>`;
+  const byCarT = {}; rows.forEach(e => byCarT[e.vehicle_id||0] = (byCarT[e.vehicle_id||0]||0) + e.cost);
+  h += `<div class="panel"><h2>By vehicle</h2><table><thead><tr><th>Vehicle</th><th class="money">Cost</th><th class="money">Per mile</th></tr></thead><tbody>${Object.entries(byCarT).sort((a,b) => b[1]-a[1]).map(([id,v]) => { const m = +id ? milesIn(+id) : 0; return `<tr class="${+id?'click':''}" ${+id?`data-car="${id}"`:''}><td>${+id ? esc(car(+id)) : '<span class="muted">no vehicle</span>'}</td><td class="money">${money(v)}</td><td class="money">${m > 100 ? (v/m < 0.01 ? '&lt;$0.01' : '$' + (v/m).toFixed(2)) : ''}</td></tr>`; }).join('')}</tbody></table></div></div>`;
+  if(!f.cyear && ys.length > 1){
+    const yy = ys.slice(0, 6).reverse(), cell = (k, y) => all.filter(e => e.kind === k && (e.date||'').startsWith(y)).reduce((a,e) => a + e.cost, 0);
+    h += `<div class="panel"><h2>Category by year</h2><div class="tablewrap"><table><thead><tr><th>Category</th>${yy.map(y => `<th class="money">${y}</th>`).join('')}</tr></thead><tbody>${kinds.map(([k]) => `<tr><td>${esc(kindName(k))}</td>${yy.map(y => `<td class="money">${cell(k,y) ? money0(cell(k,y)) : ''}</td>`).join('')}</tr>`).join('')}</tbody><tfoot><tr><td>Total</td>${yy.map(y => `<td class="money">${money0(all.filter(e => (e.date||'').startsWith(y)).reduce((a,e) => a + e.cost, 0))}</td>`).join('')}</tr></tfoot></table></div></div>`;
+  }
+  const list = f.ckind ? rows.filter(e => e.kind === f.ckind) : rows;
+  h += `<div class="panel"><div class="toolbar"><h2>${f.ckind ? esc(kindName(f.ckind)) : 'Every cost'} (${list.length})</h2>${f.ckind ? '<button class="btn" data-costkind="">Show all</button>' : ''}</div>${evTable(list.slice(0, 400), ['date','car','kind','what','vendor','cost','docs'])}${list.length > 400 ? '<p class="hint">The first 400; download the CSV for all.</p>' : ''}</div>`;
+  return h;
+}
+
+// ---- Fuel ---------------------------------------------------------------------------------------
+function fuel(){
+  const f = S.f, d = S.d;
+  const withFuel = d.vehicles.filter(v => d.fuel[v.id]);
+  const sel = +f.fcar || (withFuel.find(v => v.status === 'owned') || withFuel[0] || d.vehicles.find(v => v.status === 'owned') || {}).id;
+  const v = d.V[sel], st = d.fuel[sel] || {}, mpg = st.fills || {};
+  const fills = d.events.filter(e => e.kind === 'fuel' && e.vehicle_id === sel).sort((a,b) => (b.date||'').localeCompare(a.date||'') || (b.odometer||0) - (a.odometer||0));
+  const yr = String(new Date().getFullYear()), inYr = byYear(fills, f.fyear || yr);
+  const yrCost = inYr.reduce((a,e) => a + (e.cost||0), 0), yrGal = inYr.reduce((a,e) => a + (e.gallons||0), 0);
+  const recent = fills.filter(e => e.gallons && e.cost && days(e.date) > -90);
+  const ppg = recent.length ? recent.reduce((a,e) => a + e.cost, 0) / recent.reduce((a,e) => a + e.gallons, 0) : null;
+  let h = `<div class="filters">${carSelect('fcar', sel, 'Pick a vehicle')}${yearSelect('fyear', f.fyear, yearsOf(fills))}<span style="flex:1"></span><button class="btn primary" data-act="newfill" data-car="${sel||''}">⛽ Add fill-up</button></div>`;
+  if(!v) return h + '<div class="empty">No vehicles yet.</div>';
+  h += `<div class="tiles"><div class="tile"><b>${st.avg_mpg ?? '—'}</b><span>average MPG${st.best_mpg ? ` (${st.worst_mpg}–${st.best_mpg})` : ''}</span></div>
+    <div class="tile"><b>${st.last_mpg ?? '—'}</b><span>MPG last tank</span></div>
+    <div class="tile"><b>${ppg ? '$' + ppg.toFixed(3) : '—'}</b><span>a gallon, last 90 days</span></div>
+    <div class="tile"><b>${money0(yrCost)}</b><span>on fuel in ${f.fyear || yr} · ${yrGal.toFixed(1)} gal</span></div>
+    <div class="tile"><b>${st.cost_per_mile ? '$' + st.cost_per_mile.toFixed(2) : '—'}</b><span>fuel cost a mile</span></div></div>`;
+  if(!fills.length) return h + `<div class="panel"><div class="empty">No fill-ups for the ${esc(v.name)} yet. Use ⛽ Fill-up at the pump: the odometer, gallons and total are all it needs. MPG appears after two full tanks.</div></div>`;
+  const asc = [...fills].reverse();
+  h += `<div class="split"><div class="panel"><h2>MPG, tank to tank</h2>${lineChart(asc.filter(e => mpg[e.id]).map(e => ({date: e.date, v: mpg[e.id], title: e.vendor})), 200, {val: r => r.v, fmt: (x, ax) => ax && x % 1 === 0 ? x.toFixed(0) : x.toFixed(1), unit: ' mpg', zero: false, label: 'MPG over time', W: 540, empty: 'MPG appears after two full tanks with odometer readings.'})}</div>
+    <div class="panel"><h2>Price a gallon</h2>${lineChart(asc.filter(e => e.gallons && e.cost).map(e => ({date: e.date, v: e.cost / e.gallons, title: e.vendor})), 200, {val: r => r.v, fmt: (x, ax) => '$' + x.toFixed(ax ? 2 : 3), unit: '', zero: false, label: 'price per gallon over time', W: 540, empty: 'Needs gallons and a total on two or more fill-ups.'})}</div></div>`;
+  const mon = {}; fills.forEach(e => { const k = (e.date||'').slice(0,7); if(k) mon[k] = (mon[k]||0) + (e.cost||0); });
+  const ks = Object.keys(mon).sort().slice(-24);
+  if(ks.length > 1) h += `<div class="panel"><h2>Fuel spending by month</h2>${barChart(ks.map(k => ({label: MON[+k.slice(5)-1] + (k.slice(5) === '01' || k === ks[0] ? ' ' + k.slice(2,4) : ''), v: mon[k], note: k.slice(0,4)})), (x, ax) => ax ? money0(x) : money(x))}</div>`;
+  const list = byYear(fills, f.fyear);
+  h += `<div class="panel"><h2>Fill-ups (${list.length})</h2><div class="tablewrap"><table><thead><tr><th data-sort>Date</th><th data-sort class="hide-sm">Station</th><th data-sort class="money">Odometer</th><th data-sort class="money">Gallons</th><th data-sort class="money">$/gal</th><th data-sort class="money">Total</th><th data-sort class="money">MPG</th></tr></thead><tbody>` +
+    list.map(e => `<tr class="click" data-ev="${e.id}"><td class="nowrap">${fdate(e.date)}${e.partial ? ' <span class="tag">partial</span>' : ''}${e.needs_review ? ' <span class="tag warn">check</span>' : ''}</td><td class="hide-sm">${esc(e.vendor||'')}${e.items ? ` <span class="muted small">${esc(e.items)}</span>` : ''}</td><td class="money">${mi(e.odometer)}</td><td class="money">${e.gallons != null ? e.gallons.toFixed(3) : ''}</td><td class="money">${e.gallons && e.cost ? '$' + (e.cost/e.gallons).toFixed(3) : ''}</td><td class="money">${money(e.cost)}</td><td class="money">${mpg[e.id] ?? ''}</td></tr>`).join('') +
+    `</tbody><tfoot><tr><td></td><td class="hide-sm"></td><td></td><td class="money">${list.reduce((a,e) => a + (e.gallons||0), 0).toFixed(1)}</td><td></td><td class="money">${money(list.reduce((a,e) => a + (e.cost||0), 0))}</td><td></td></tr></tfoot></table></div>
+    <p class="hint">MPG is worked out when you fill the tank: the miles since the last full tank, over the gallons put in since. Mark a fill-up partial when you don't fill all the way, and its gallons count toward the next full one.</p></div>`;
+  return h;
 }
 
 // ---- Timeline -----------------------------------------------------------------------------
@@ -577,6 +665,7 @@ function docPane(ids){
   return pdf ? `<iframe src="/file/${id}" title="document"></iframe>` : img ? `<img src="/file/${id}" style="max-width:100%;border-radius:8px" alt="">` : `<p><a href="/file/${id}?dl=1">Download ${esc(doc.path)}</a></p>`;
 }
 function editEvent(e, pre={}){
+  if((e && e.kind === 'fuel') || (!e && pre.kind === 'fuel')) return editFill(e || null);
   e = e || {kind: pre.kind || 'service', vehicle_id: pre.vehicle_id || +S.f.scar || +S.f.icar || (S.d.vehicles.find(v => v.status==='owned')||{}).id, date: today(), docs: pre.docs || [], ...pre};
   const d = S.d, k = e.kind;
   const carDocs = d.documents.filter(x => x.vehicle_id === e.vehicle_id && !(e.docs||[]).includes(x.id));
@@ -591,6 +680,7 @@ function editEvent(e, pre={}){
     ${field('vendor', k==='purchase'?'Bought from':k==='sale'?'Sold to':'Shop / office / company', e.vendor)}
     ${field('expires', 'Expires / valid until', e.expires, 'text', isoish + (k==='inspection'||k==='registration' ? ` title="leave empty to estimate from your interval"` : ''))}
     <label>Result<select name="result"><option value=""></option>${['Pass','Fail','Pass with advisories'].map(r => `<option ${e.result===r?'selected':''}>${r}</option>`).join('')}</select></label>
+    ${e.id ? '' : `<label>Repeats<select name="repeat"><option value="0">no</option><option value="1">monthly</option><option value="3">every 3 months</option><option value="6">every 6 months</option><option value="12">yearly</option></select></label>${field('times', 'How many times (for a repeat)', 12, 'number', 'min="1" max="120"')}`}
     <label class="wide">Work done / items<textarea name="items" rows="2" placeholder="Full synthetic oil and filter, tire rotation…">${esc(e.items||'')}</textarea></label>
     <label class="wide">Notes<textarea name="notes" rows="2">${esc(e.notes||'')}</textarea></label>
    </form>
@@ -603,9 +693,50 @@ function editEvent(e, pre={}){
   show(`<h2>${e.id ? esc(e.title || kindName(k)) : 'New ' + esc(kindName(k).toLowerCase()) + ' record'}</h2><div class="muted small">${esc(car(e.vehicle_id))}</div>`, body);
   const ld = $('#linkdoc'); if(ld) ld.onchange = async () => { if(!ld.value) return; await api(`/api/events/${e.id}/docs`, {method:'POST', body:{doc_id:+ld.value}}); await load(); editEvent(S.d.E[e.id]); };
 }
+function editFill(e){
+  const d = S.d;
+  const last = d.events.filter(x => x.kind === 'fuel').sort((a,b) => (b.date||'').localeCompare(a.date||''))[0];
+  e = e || {kind: 'fuel', title: 'Fuel', date: today(), vehicle_id: +S.f.fcar || (d.vehicles.find(v => v.status==='owned')||{}).id, vendor: last?.vendor || '', items: last?.items || 'Regular', docs: []};
+  S.editing = e;
+  const prev = d.events.filter(x => x.kind === 'fuel' && x.vehicle_id === e.vehicle_id && x.odometer != null && x.id !== e.id).sort((a,b) => (b.date||'').localeCompare(a.date||''))[0];
+  const ppg = e.gallons && e.cost ? (e.cost / e.gallons).toFixed(3) : '';
+  show(`<h2>${e.id ? 'Fill-up' : 'Add a fill-up'}</h2><div class="muted small">${prev ? `last fill-up ${fdate(prev.date)} at ${mi(prev.odometer)} mi` : ''}</div>`, `<form class="edit" id="evf">
+    <input type="hidden" name="kind" value="fuel"><input type="hidden" name="title" value="${esc(e.title || 'Fuel')}">
+    <label>Vehicle${carSelect('vehicle_id', e.vehicle_id, '—', '').replace('data-f="vehicle_id"', 'name="vehicle_id"')}</label>
+    ${field('date', 'Date', e.date, 'text', isoish)}
+    ${field('odometer', 'Odometer (miles)', e.odometer, 'number', `min="0" inputmode="numeric" ${prev ? `placeholder="more than ${mi(prev.odometer)}"` : ''}`)}
+    ${field('gallons', 'Gallons', e.gallons, 'number', 'step="0.001" min="0" inputmode="decimal"')}
+    ${field('ppg', 'Price a gallon ($)', ppg, 'number', 'step="0.001" min="0" inputmode="decimal"')}
+    ${field('cost', 'Total ($)', e.cost, 'number', 'step="0.01" min="0" inputmode="decimal"')}
+    ${field('vendor', 'Station', e.vendor, 'text', 'list="stations"')}
+    <label>Grade<select name="items">${['Regular','Mid-grade','Premium','Diesel','E85'].map(g => `<option ${e.items===g?'selected':''}>${g}</option>`).join('')}</select></label>
+    <label style="flex-direction:row;align-items:center;gap:6px;margin-top:18px"><input type="checkbox" name="partial" ${e.partial?'checked':''}> partial fill (didn't fill the tank)</label>
+    <label class="wide">Notes<textarea name="notes" rows="2">${esc(e.notes||'')}</textarea></label></form>
+    <datalist id="stations">${[...new Set(d.events.filter(x => x.kind === 'fuel' && x.vendor).map(x => x.vendor))].map(v => `<option>${esc(v)}</option>`).join('')}</datalist>
+    <p class="hint">Fill in any two of gallons, price and total; the third is worked out.</p>
+    <div class="row-actions">${e.id?'<button class="btn danger" data-act="delev">Delete</button>':''}<span style="flex:1"></span><span class="small" id="everr" style="color:var(--bad)"></span><button class="btn primary" data-act="saveev">Save</button></div>`);
+  const fm = $('#evf'), g = fm.gallons, p = fm.ppg, c = fm.cost;
+  let lastEdited = [];
+  const touch = el => { lastEdited = [el, ...lastEdited.filter(x => x !== el)].slice(0, 2); };
+  const calc = () => {
+    const G = parseFloat(g.value), P = parseFloat(p.value), C = parseFloat(c.value);
+    const other = [g, p, c].find(x => !lastEdited.includes(x));
+    if(other === c && G && P) c.value = (G * P).toFixed(2);
+    else if(other === p && G && C) p.value = (C / G).toFixed(3);
+    else if(other === g && P && C) g.value = (C / P).toFixed(3);
+  };
+  [g, p, c].forEach(el => el.addEventListener('input', () => { touch(el); calc(); }));
+}
 async function saveEvent(){
   const e = S.editing, o = formData($('#evf'));
   o.needs_review = 0;
+  delete o.ppg;
+  const rep = +(o.repeat || 0), times = +(o.times || 1);
+  delete o.repeat; delete o.times;
+  if(!e.id && rep && times > 1){
+    try { for(let i = 0; i < times; i++) await api('/api/events', {method:'POST', body:{...o, date: i ? addMonthsDay(o.date, rep * i) : o.date, ...(i ? {docs: []} : (e.docs?.length ? {docs: e.docs} : {}))}}); dlg.close(); return refresh(); }
+    catch(err){ return $('#everr').textContent = err.message; }
+  }
   if(!e.id && e.docs?.length) o.docs = e.docs;
   try { await api(e.id ? `/api/events/${e.id}` : '/api/events', {method:'POST', body:o}); dlg.close(); refresh(); }
   catch(err){ $('#everr').textContent = err.message; }
@@ -653,7 +784,7 @@ function openCar(id){
   const evs = d.events.filter(e => e.vehicle_id === id);
   const dues = d.dues.filter(x => x.vehicle_id === id);
   show(`<h2>${esc(v.name)} ${vstatus(v)}</h2><div class="muted small">${[v.vin && 'VIN ' + v.vin, v.plate && (v.state||'') + ' ' + v.plate, v.folder].filter(Boolean).map(esc).join(' · ')}</div>`,
-   `<div class="filters"><button class="btn" data-act="new" data-kind="service" data-car="${id}">＋ Service</button><button class="btn" data-act="new" data-kind="inspection" data-car="${id}">＋ Inspection</button><button class="btn" data-act="new" data-kind="registration" data-car="${id}">＋ Registration</button><button class="btn" data-act="new" data-kind="mileage" data-car="${id}">＋ Odometer</button><button class="btn" data-act="newtrip" data-car="${id}">＋ Trip</button><span style="flex:1"></span><button class="btn" data-act="editcar" data-car="${id}">Edit details</button></div>
+   `<div class="filters"><button class="btn" data-act="new" data-kind="service" data-car="${id}">＋ Service</button><button class="btn" data-act="new" data-kind="inspection" data-car="${id}">＋ Inspection</button><button class="btn" data-act="new" data-kind="registration" data-car="${id}">＋ Registration</button><button class="btn" data-act="newfill" data-car="${id}">⛽ Fill-up</button><button class="btn" data-act="new" data-kind="mileage" data-car="${id}">＋ Odometer</button><button class="btn" data-act="newtrip" data-car="${id}">＋ Trip</button><span style="flex:1"></span><button class="btn" data-act="editcar" data-car="${id}">Edit details</button></div>
    ${dues.length ? `<h3>Coming up</h3>${dues.map(x => `<div class="due" data-${x.last_id?'ev':'newfor'}="${x.last_id||id}" data-what="${esc(x.what)}"><div>${statusTag(x.status)}</div><div class="w">${esc(x.what)}<div class="n">${x.note?esc(x.note):''}</div></div><div class="when">${fdate(x.due)}<div class="muted">${relDays(x.due)}</div></div></div>`).join('')}` : ''}
    ${m.readings.length > 1 ? `<h3>Odometer</h3>${lineChart(m.readings, 180)}` : ''}
    <h3>Records (${evs.length})</h3>${evTable(evs, ['date','kind','what','odo','cost','docs'])}`);
@@ -744,7 +875,7 @@ function bind(root){
   root.querySelectorAll('[data-f]').forEach(el => el.onchange = () => { S.f[el.dataset.f] = el.type === 'checkbox' ? el.checked : el.value; render(); });
 }
 document.addEventListener('click', async ev => {
-  const t = ev.target.closest('[data-tab],[data-go],[data-kind].chip,[data-act],[data-ev],[data-trip],[data-car],[data-doc],[data-ok],[data-delev],[data-unlink],[data-newfor],th[data-sort]');
+  const t = ev.target.closest('[data-tab],[data-go],[data-kind].chip,[data-act],[data-ev],[data-trip],[data-car],[data-doc],[data-ok],[data-delev],[data-unlink],[data-newfor],[data-costkind],th[data-sort]');
   if(!t) return;
   const ds = t.dataset;
   if(t.matches('th[data-sort]')) return sortTable(t);
@@ -760,6 +891,7 @@ document.addEventListener('click', async ev => {
     if(ds.act){
       const a = ds.act;
       if(a === 'new') return editEvent(null, {kind: ds.kind, ...(ds.car ? {vehicle_id: +ds.car} : {}), ...(ds.kind==='mileage'?{title:'Odometer reading'}:{})});
+      if(a === 'newfill'){ const e = null; if(ds.car) S.f.fcar = ds.car; return editFill(e); }
       if(a === 'newtrip') return editTrip(ds.car ? {date: today(), purpose: 'work', vehicle_id: +ds.car} : null);
       if(a === 'saveev') return saveEvent();
       if(a === 'delev'){ if(confirm('Delete this record? Its documents stay.')){ await api(`/api/events/${S.editing.id}`, {method:'DELETE'}); dlg.close(); refresh(); } return; }
@@ -777,6 +909,7 @@ document.addEventListener('click', async ev => {
       if(a === 'refresh') return refresh();
       if(a === 'doupload') return doUpload();
     }
+    if(ds.costkind !== undefined){ S.f.ckind = ds.costkind; return render(); }
     if(ds.doc) return openDoc(+ds.doc);
     if(ds.ev) return editEvent(S.d.E[+ds.ev]);
     if(ds.trip) return editTrip(S.d.trips.find(x => x.id === +ds.trip));
@@ -787,6 +920,7 @@ document.addEventListener('click', async ev => {
 $('#dlg-close').onclick = () => dlg.close();
 $('#add').onclick = () => editEvent(null);
 $('#addtrip').onclick = () => editTrip(null);
+$('#addfill').onclick = () => editFill(null);
 $('#prefs').onclick = openPrefs;
 $('#rescan').onclick = async () => { try { await api('/api/scan', {method:'POST'}); $('#rescan').textContent = '⟳ Reading…'; setTimeout(async () => { $('#rescan').textContent = '⟳ Rescan'; refresh(); }, 4000); } catch(e){ alert(e.message); } };
 let qt; $('#q').oninput = () => { clearTimeout(qt); qt = setTimeout(() => doSearch($('#q').value), 250); };

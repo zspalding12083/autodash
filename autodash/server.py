@@ -76,6 +76,28 @@ def trips_csv(store, year=None, purpose=None):
     return buf.getvalue().encode('utf-8-sig')
 
 
+def costs_csv(store, year=None, vehicle=None):
+    """Every record with a cost (not the price paid or got for a car), for a spreadsheet or taxes."""
+    from .store import KINDS
+    vehicles = {v['id']: v['name'] for v in store.vehicles()}
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(['Date', 'Vehicle', 'Category', 'What', 'Shop / company', 'Odometer', 'Gallons', 'Cost', 'Notes'])
+    total = 0
+    for e in sorted(store.events(), key=lambda e: e['date'] or ''):
+        if e['cost'] is None or e['kind'] in ('purchase', 'sale'):
+            continue
+        if year and not (e['date'] or '').startswith(str(year)):
+            continue
+        if vehicle and str(e['vehicle_id']) != str(vehicle):
+            continue
+        total += e['cost']
+        w.writerow([e['date'] or '', vehicles.get(e['vehicle_id'], ''), KINDS.get(e['kind'], e['kind']), e['title'] or '',
+                    e['vendor'] or '', e['odometer'] or '', e['gallons'] or '', f"{e['cost']:.2f}", e['notes'] or ''])
+    w.writerow(['', '', '', '', '', '', 'Total', f'{total:.2f}', ''])
+    return buf.getvalue().encode('utf-8-sig')
+
+
 def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), rescan=None):
     records_dir = os.path.abspath(records_dir) if records_dir else None
 
@@ -232,6 +254,10 @@ def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), resca
                 if what == 'trips.csv':
                     body = trips_csv(store, qs.get('year'), qs.get('purpose'))
                     name = f"trips-{qs.get('purpose', 'all')}-{qs.get('year', 'all')}.csv"
+                    return self._send(200, body, 'text/csv; charset=utf-8', {'Content-Disposition': f'attachment; filename="{name}"'})
+                if what == 'costs.csv':
+                    body = costs_csv(store, qs.get('year'), qs.get('vehicle'))
+                    name = f"auto-costs-{qs.get('year', 'all')}.csv"
                     return self._send(200, body, 'text/csv; charset=utf-8', {'Content-Disposition': f'attachment; filename="{name}"'})
                 if what == 'export':
                     s = {k: v for k, v in store.summary().items() if k in ('vehicles', 'events', 'trips', 'documents', 'settings')}

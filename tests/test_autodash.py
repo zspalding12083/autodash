@@ -115,6 +115,20 @@ class Dues(unittest.TestCase):
         self.assertGreater(m['estimate'], 54000)
 
 
+class Fuel(unittest.TestCase):
+    def test_tank_to_tank_mpg(self):
+        from autodash.dues import fuel_stats
+        v = [{'id': 1}]
+        f = lambda i, d, odo, gal, partial=0, cost=30.0: {'id': i, 'vehicle_id': 1, 'kind': 'fuel', 'date': d, 'odometer': odo,
+                                                         'gallons': gal, 'partial': partial, 'cost': cost}
+        ev = [f(1, '2026-01-01', 1000, 10), f(2, '2026-01-10', 1300, 10), f(3, '2026-01-15', 1450, 3, partial=1),
+              f(4, '2026-01-20', 1600, 7), f(5, '2026-01-25', None, 5)]
+        st = fuel_stats(v, ev)[1]
+        self.assertEqual(st['fills'], {2: 30.0, 4: 30.0})     # the partial's gallons count toward the next full tank
+        self.assertEqual(st['avg_mpg'], 30.0)
+        self.assertEqual(st['gallons'], 35)
+
+
 class Server(unittest.TestCase):
     def test_host_ok(self):
         self.assertTrue(host_ok('192.168.1.20:9390'))

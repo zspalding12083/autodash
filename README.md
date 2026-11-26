@@ -8,8 +8,8 @@
 # autodash
 
 A self-hosted dashboard for your vehicle records: every car you've owned, with its purchase and
-sale, service, inspections, registrations, titles, loans, insurance and accidents, plus a trip and
-mileage log. Point it at the folder where you keep your car paperwork and it builds the history
+sale, service, inspections, registrations, titles, loans, insurance and accidents, what it all
+costs, a fuel and MPG log, and a trip and mileage log. Point it at the folder where you keep your car paperwork and it builds the history
 from the file names; add new paperwork from the page. Python standard library and SQLite only, no other dependencies. Made in the
 same style as [healthdash](https://github.com/zspalding12083/healthdash).
 
@@ -29,6 +29,14 @@ same style as [healthdash](https://github.com/zspalding12083/healthdash).
 - **Overview**: what's coming due for each car you own (inspection, registration, oil change by
   date *or* miles, insurance and warranty expiry), a card for every vehicle, and upkeep spending
   by year.
+- **Costs**: every cost on record (service, repairs, fuel, insurance, loan payments, tolls and
+  parking, washes, parts, taxes and fees) by month, year, category and car, with the average a
+  month and the cost per mile. Bills that repeat, like insurance or a loan payment, are added
+  once with *Repeats monthly*. Exports to CSV.
+- **Fuel**: log a fill-up at the pump (⛽): odometer, then any two of gallons, price and total.
+  MPG is worked out tank to tank (a partial fill counts toward the next full one), with charts of
+  MPG and price a gallon, fuel spending by month, and fuel cost a mile. Fill-up odometer readings
+  also keep the mileage and oil-change-due estimates current.
 - **Service, Inspection & registration, Purchases & sales**: tables you can sort and edit. The
   purchases table shows what each car cost to own: price paid, minus price got, plus every upkeep
   cost, over the years it was kept.
@@ -43,9 +51,13 @@ same style as [healthdash](https://github.com/zspalding12083/healthdash).
 
 Everything stays on your own machine. Nothing is sent anywhere.
 
-| Service | Mileage | Trips | Needs review |
-|---|---|---|---|
-| ![Service tab, demo data](docs/service.png) | ![Mileage tab, demo data](docs/mileage.png) | ![Trips tab, demo data](docs/trips.png) | ![Needs review tab, demo data](docs/review.png) |
+| Costs | Fuel | Service |
+|---|---|---|
+| ![Costs tab, demo data](docs/costs.png) | ![Fuel tab, demo data](docs/fuel.png) | ![Service tab, demo data](docs/service.png) |
+
+| Mileage | Trips | Needs review |
+|---|---|---|
+| ![Mileage tab, demo data](docs/mileage.png) | ![Trips tab, demo data](docs/trips.png) | ![Needs review tab, demo data](docs/review.png) |
 
 All screenshots use the made-up demo data (`python3 -m autodash demo`). `docs/social-preview.png`
 is the image GitHub shows when the repository link is shared.

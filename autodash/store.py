@@ -19,6 +19,11 @@ KINDS = {
     'insurance': 'Insurance',
     'accident': 'Accident / repair',
     'warranty': 'Warranty / contract',
+    'fuel': 'Fuel',
+    'tolls': 'Tolls & parking',
+    'wash': 'Wash & detail',
+    'parts': 'Parts & accessories',
+    'tax': 'Taxes & fees',
     'mileage': 'Odometer reading',
     'other': 'Other',
 }
@@ -28,12 +33,12 @@ VEHICLE_FIELDS = ('name', 'year', 'make', 'model', 'trim', 'vin', 'plate', 'stat
                   'status', 'acquired', 'acquired_price', 'acquired_from', 'acquired_miles',
                   'disposed', 'disposed_price', 'disposed_to', 'disposed_miles',
                   'oil_miles', 'oil_months', 'notes')
-EVENT_FIELDS = ('vehicle_id', 'kind', 'date', 'expires', 'odometer', 'vendor', 'title', 'items', 'cost',
+EVENT_FIELDS = ('vehicle_id', 'kind', 'date', 'expires', 'odometer', 'vendor', 'title', 'items', 'cost', 'gallons', 'partial',
                 'result', 'notes', 'doc_id', 'needs_review')
 TRIP_FIELDS = ('vehicle_id', 'date', 'end_date', 'purpose', 'origin', 'destination', 'start_odometer',
                'end_odometer', 'miles', 'round_trip', 'reason', 'notes')
 PURPOSES = ('work', 'personal', 'medical', 'charity', 'moving')
-NUM_FIELDS = {'start_odometer', 'end_odometer', 'miles', 'round_trip', 'year', 'acquired_price', 'acquired_miles', 'disposed_price', 'disposed_miles', 'oil_miles',
+NUM_FIELDS = {'start_odometer', 'end_odometer', 'miles', 'round_trip', 'gallons', 'partial', 'year', 'acquired_price', 'acquired_miles', 'disposed_price', 'disposed_miles', 'oil_miles',
               'oil_months', 'odometer', 'cost', 'vehicle_id', 'doc_id', 'needs_review'}
 DATE_RE = re.compile(r'^\d{4}(-\d{2}(-\d{2})?)?$')
 
@@ -49,7 +54,7 @@ CREATE TABLE IF NOT EXISTS documents(
   size INTEGER, mtime REAL, pages INTEGER, text TEXT, missing INTEGER DEFAULT 0, filed INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY, vehicle_id INTEGER, kind TEXT NOT NULL, date TEXT, expires TEXT, odometer INTEGER,
-  vendor TEXT, title TEXT, items TEXT, cost REAL, result TEXT, notes TEXT, doc_id INTEGER,
+  vendor TEXT, title TEXT, items TEXT, cost REAL, gallons REAL, partial INTEGER DEFAULT 0, result TEXT, notes TEXT, doc_id INTEGER,
   needs_review INTEGER DEFAULT 0, created TEXT);
 CREATE INDEX IF NOT EXISTS ev_vehicle ON events(vehicle_id);
 CREATE INDEX IF NOT EXISTS ev_doc ON events(doc_id);
@@ -90,7 +95,7 @@ def _clean(fields, data):
                 v = float(str(v).replace(',', '').replace('$', ''))
             except ValueError:
                 raise ValidationError(f'{k.replace("_", " ")} must be a number')
-            if k not in ('cost', 'acquired_price', 'disposed_price', 'miles'):
+            if k not in ('cost', 'acquired_price', 'disposed_price', 'miles', 'gallons'):
                 v = int(v)
         if v is not None and k in ('date', 'expires', 'acquired', 'disposed', 'end_date') and not DATE_RE.match(v):
             raise ValidationError(f'{k}: use a date like 2025-10-20 (or 2025-10, or 2025)')
@@ -107,6 +112,12 @@ class Store:
         self.lock = threading.RLock()
         with self.lock:
             self.db.executescript(SCHEMA)
+            # databases made before a column existed get it added
+            have = {r['name'] for r in self.db.execute('PRAGMA table_info(events)')}
+            if 'gallons' not in have:
+                self.db.execute('ALTER TABLE events ADD COLUMN gallons REAL')
+            if 'partial' not in have:
+                self.db.execute('ALTER TABLE events ADD COLUMN partial INTEGER DEFAULT 0')
             self.db.commit()
 
     def close(self):
@@ -353,11 +364,11 @@ class Store:
         return {'documents': docs, 'events': evs, 'trips': trips}
 
     def summary(self):
-        from .dues import dues, mileage
+        from .dues import dues, fuel_stats, mileage
         vehicles, events, trips = self.vehicles(), self.events(), self.trips()
         settings = self.settings()
         return {'vehicles': vehicles, 'events': events, 'trips': trips, 'documents': self.documents(),
-                'dues': dues(vehicles, events, settings, trips), 'mileage': mileage(vehicles, events, trips),
+                'dues': dues(vehicles, events, settings, trips), 'mileage': mileage(vehicles, events, trips), 'fuel': fuel_stats(vehicles, events),
                 'settings': settings, 'kinds': KINDS, 'statuses': STATUSES, 'purposes': PURPOSES,
                 'last_scan': self.setting('last_scan')}
 
