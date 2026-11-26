@@ -19,3 +19,4 @@ deploy/local.env
 # demo screenshots (made-up sample data only)
 !docs/*.png
 .claude/
+STATUS.md
