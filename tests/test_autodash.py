@@ -127,7 +127,9 @@ class Server(unittest.TestCase):
         tmp = tempfile.mkdtemp()
         store = Store(os.path.join(tmp, 't.db'))
         load_sample(store, os.path.join(tmp, 'r'))
-        httpd = ThreadingHTTPServer(('127.0.0.1', 0), make_handler(store, os.path.join(tmp, 'r')))
+        from autodash.server import Rescan
+        rs = Rescan(store, os.path.join(tmp, 'r'))
+        httpd = ThreadingHTTPServer(('127.0.0.1', 0), make_handler(store, os.path.join(tmp, 'r'), rescan=rs))
         threading.Thread(target=httpd.serve_forever, daemon=True).start()
         base = f'http://127.0.0.1:{httpd.server_address[1]}'
         try:
@@ -145,6 +147,20 @@ class Server(unittest.TestCase):
             self.assertEqual(json.load(urllib.request.urlopen(req))['miles'], 40)
             csv = urllib.request.urlopen(base + '/api/trips.csv?purpose=work').read().decode('utf-8-sig')
             self.assertIn('2026-02-01', csv)
+            # adding a file puts it in the vehicle's folder and reads it in
+            civic = next(v for v in s['vehicles'] if v['model'] == 'Civic')
+            with open(os.path.join(tmp, 'r', civic['folder'], '2022_02_10_oil_change.pdf'), 'rb') as f:
+                pdf = f.read()
+            for _ in range(2):
+                req = urllib.request.Request(f'{base}/api/upload?vehicle={civic["id"]}&name=2026_11_20_oil_change.pdf', data=pdf,
+                                             method='POST', headers={'Origin': base})
+                r = json.load(urllib.request.urlopen(req))
+            self.assertEqual(r['document']['path'], f'{civic["folder"]}/2026_11_20_oil_change (2).pdf')   # never overwritten
+            self.assertEqual([(e['kind'], e['date']) for e in r['events']], [('service', '2026-11-20')])
+            req = urllib.request.Request(f'{base}/api/upload?name=../../evil.sh', data=b'x', method='POST', headers={'Origin': base})
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(req)
+            self.assertEqual(e.exception.code, 400)
         finally:
             httpd.shutdown()
             store.close()

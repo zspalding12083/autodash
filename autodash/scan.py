@@ -272,7 +272,7 @@ def scan(store, root, extract=True, log=print):
         veh = vehicles.get(top)
         for f in sorted(files):
             ext = os.path.splitext(f)[1].lower()
-            if f.lower() in SKIP_NAMES or f.startswith('.') or ext not in FILE_EXT:
+            if f.lower() in SKIP_NAMES or f.startswith('.') or ext not in FILE_EXT or f.endswith('.part'):
                 continue
             full = os.path.join(dirpath, f)
             rel = os.path.relpath(full, root)

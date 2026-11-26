@@ -180,6 +180,8 @@ tfoot td{font-weight:650;border-top:1px solid var(--line);border-bottom:0}
     <input id="q" type="search" placeholder="Search: a shop, oil change, a word in any document, a trip…" autocomplete="off">
     <button class="btn primary" id="add" title="Add a service, inspection, registration or other record">＋ Record</button>
     <button class="btn" id="addtrip" title="Log a work or personal trip">＋ Trip</button>
+    <button class="btn" id="upl" title="Add PDFs or photos of receipts, titles, registrations…">⬆ Add files</button>
+    <input type="file" id="uplf" multiple accept=".pdf,.jpg,.jpeg,.png,.heic,.tif,.tiff,.xlsx,.xls,.csv,.doc,.docx,.txt,application/pdf,image/*" hidden>
     <button class="btn" id="rescan" title="Read the records folder again for new files">⟳ Rescan</button>
     <button class="btn" id="prefs" title="Intervals, mileage rates, backup">⚙</button>
     <button class="btn" id="theme" title="Light / dark">◐</button>
@@ -188,6 +190,7 @@ tfoot td{font-weight:650;border-top:1px solid var(--line);border-bottom:0}
 </header>
 <main id="main"><div class="empty">Loading…</div></main>
 <footer class="disc">Dates, kinds and amounts are guessed from file names and any text in the documents, and can be wrong: the original document is the record. Due dates are estimates from your intervals; check the sticker. <br><svg class="zs" viewBox="0 0 120 120" aria-hidden="true"><rect width="120" height="120" rx="25" fill="#0B1F3A"/><path d="M16 88 L43 64 L54 74 L76 51 L104 83" fill="none" stroke="#FFFFFF" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/><path d="M28 103 H49 L62 94 H88" fill="none" stroke="#5AA9FF" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><path d="M76 13 L89 29 L76 45 L63 29 Z" fill="#FFD60A"/></svg> autodash · A <b>ZS Tech</b> project · Zachary Spalding Technology Services.</footer>
+<div class="drop" id="drop"><div>Drop receipts, titles, registrations or photos to add them</div></div>
 <dialog id="dlg"><div class="dlg-h"><div id="dlg-title"></div><button class="btn" id="dlg-close">Close</button></div><div class="dlg-b" id="dlg-body"></div></dialog>
 
 <script>
@@ -683,6 +686,41 @@ function openPrefs(){
     ${S.d.last_scan ? `<p class="hint">Last scan of ${esc(S.d.last_scan.root||'')}: ${esc(Object.entries(S.d.last_scan.counts||{}).map(([k,v]) => v + ' ' + k.replace('_',' ')).join(', ') || 'nothing new')}</p>` : ''}`);
 }
 
+// ---- adding files ----------------------------------------------------------------------------
+function chooseFiles(files){
+  files = [...files].filter(f => f.size);
+  if(!files.length) return;
+  S.upload = files;
+  const owned = S.d.vehicles.find(v => v.status === 'owned');
+  show('<h2>Add files</h2>', `<p class="small muted">They are saved in the records folder, in the vehicle's own folder, and read like any other file. Name them like <b>2026_04_06_oil_change.pdf</b> and the date and kind are filled in for you.</p>
+    <form class="edit" style="grid-template-columns:1fr"><label>Vehicle${carSelect('vehicle', owned?.id, '— not a vehicle\'s (Unsorted) —', '').replace('data-f="vehicle"', 'id="uplcar"')}</label></form>
+    <div class="doclist" id="upllist">${files.map((f,i) => `<div><span>${esc(f.name)} <span class="muted">${(f.size/1048576).toFixed(1)} MB</span></span><span id="upls${i}" class="small muted">ready</span></div>`).join('')}</div>
+    <div class="row-actions"><span style="flex:1"></span><button class="btn primary" data-act="doupload">⬆ Add ${files.length} file${files.length>1?'s':''}</button></div>`);
+}
+async function doUpload(){
+  const car = $('#uplcar').value, btn = document.querySelector('[data-act=doupload]');
+  btn.disabled = true;
+  let ok = 0;
+  for(const [i, f] of S.upload.entries()){
+    const st = $('#upls' + i); st.textContent = 'adding…';
+    try {
+      const r = await fetch(`/api/upload?vehicle=${encodeURIComponent(car)}&name=${encodeURIComponent(f.name)}`, {method:'POST', body:f});
+      const j = await r.json(); if(!r.ok) throw new Error(j.error || r.statusText);
+      st.innerHTML = '<span style="color:var(--ok)">✓ ' + (j.events.length ? esc(j.events.map(e => (e.title||kindName(e.kind)) + (e.date?' · '+fdate(e.date):'')).join(', ')) : 'filed as a document') + '</span>';
+      ok++;
+    } catch(e){ st.innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; }
+  }
+  btn.outerHTML = `<button class="btn primary" data-go="review">Check them in Needs review</button>`;
+  await load(); renderTabs();
+}
+$('#upl').onclick = () => $('#uplf').click();
+$('#uplf').onchange = () => { chooseFiles($('#uplf').files); $('#uplf').value = ''; };
+let dragN = 0;
+addEventListener('dragenter', e => { if([...e.dataTransfer.types].includes('Files')){ dragN++; $('#drop').classList.add('on'); } });
+addEventListener('dragleave', () => { if(--dragN <= 0){ dragN = 0; $('#drop').classList.remove('on'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', e => { e.preventDefault(); dragN = 0; $('#drop').classList.remove('on'); chooseFiles(e.dataTransfer.files); });
+
 // ---- search -----------------------------------------------------------------------------------
 async function doSearch(q){
   if(!q.trim()) return render();
@@ -714,7 +752,7 @@ document.addEventListener('click', async ev => {
   ev.preventDefault();
   try {
     if(ds.tab) return go(ds.tab);
-    if(ds.go) return go(ds.go);
+    if(ds.go){ if(dlg.open) dlg.close(); return go(ds.go); }
     if(t.matches('.chip[data-kind]')){ S.f.tkind = ds.kind; return render(); }
     if(ds.ok){ await api(`/api/events/${ds.ok}`, {method:'POST', body:{needs_review:0}}); return refresh(); }
     if(ds.delev){ if(confirm('Delete this record? The document stays.')){ await api(`/api/events/${ds.delev}`, {method:'DELETE'}); refresh(); } return; }
@@ -737,6 +775,7 @@ document.addEventListener('click', async ev => {
       if(a === 'saveprefs'){ const o = formData($('#pf')), rates = {}; for(const k in o) if(k.startsWith('rate_')){ if(o[k] !== '') rates[k.slice(5)] = o[k]; delete o[k]; }
         o.mileage_rates = rates; try { await api('/api/settings', {method:'POST', body:o}); dlg.close(); refresh(); } catch(e){ $('#pferr').textContent = e.message; } return; }
       if(a === 'refresh') return refresh();
+      if(a === 'doupload') return doUpload();
     }
     if(ds.doc) return openDoc(+ds.doc);
     if(ds.ev) return editEvent(S.d.E[+ds.ev]);

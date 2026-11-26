@@ -4,12 +4,14 @@ There are no accounts: anyone who can reach the dashboard can use it, so it list
 computer only unless started with --host 0.0.0.0. Requests that change something must come from
 the dashboard's own page, and the page must be asked for by an address or a local name (see
 host_ok), so a website can't reach it through a look-alike domain (DNS rebinding). The records
-folder is only read, never written.
+folder is only written to when a file is added from the page (into its vehicle's sub-folder,
+never over an existing file).
 """
 
 import csv
 import io
 import ipaddress
+import re
 import json
 import os
 import threading
@@ -21,6 +23,8 @@ from .store import Store, ValidationError
 
 STATIC = os.path.join(os.path.dirname(__file__), 'static')
 MAX_BODY = 2 * 1024 * 1024
+MAX_UPLOAD = 100 * 1024 * 1024
+UPLOAD_EXT = {'.pdf', '.jpg', '.jpeg', '.png', '.heic', '.tif', '.tiff', '.xlsx', '.xls', '.csv', '.doc', '.docx', '.txt'}
 FILE_TYPES = {'.pdf': 'application/pdf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
               '.heic': 'image/heic', '.tif': 'image/tiff', '.tiff': 'image/tiff', '.txt': 'text/plain; charset=utf-8',
               '.csv': 'text/csv; charset=utf-8',
@@ -167,6 +171,42 @@ def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), resca
             self._send(200, body, FILE_TYPES.get(ext, 'application/octet-stream'),
                        {'Content-Disposition': f"{disp}; filename*=UTF-8''{quote(name)}"})
 
+        def _upload(self, qs):
+            """Save one file (the raw request body) into the records folder, in its vehicle's
+            sub-folder, then read it in like any other file. Nothing already there is overwritten."""
+            if not rescan:
+                raise ValidationError('no records folder was given (--records)')
+            n = int(self.headers.get('Content-Length') or 0)
+            if not n:
+                raise ValidationError('the file is empty')
+            if n > MAX_UPLOAD:
+                raise ValidationError('files over 100 MB are not taken')
+            name = os.path.basename((qs.get('name') or '').replace('\\', '/')).strip()
+            stem, ext = os.path.splitext(name)
+            stem = re.sub(r'[^\w\-. ()]+', '_', stem).strip(' .')[:120]
+            if not stem or ext.lower() not in UPLOAD_EXT:
+                raise ValidationError(f'{name or "this file"}: only PDFs, photos and office files are taken')
+            v = store.vehicle(int(qs['vehicle'])) if (qs.get('vehicle') or '').isdigit() else None
+            if v and not v.get('folder'):
+                folder = re.sub(r'[^\w\-]+', '_', ' '.join(str(x) for x in (v.get('year'), v.get('make'), v.get('model')) if x) or v['name']).strip('_')
+                v = store.save_vehicle({'id': v['id'], 'folder': folder})
+            folder = v['folder'] if v else 'Unsorted'
+            d = os.path.join(rescan.root, folder)
+            os.makedirs(d, exist_ok=True)
+            target, i = os.path.join(d, stem + ext.lower()), 1
+            while os.path.exists(target):
+                i += 1
+                target = os.path.join(d, f'{stem} ({i}){ext.lower()}')
+            data = self.rfile.read(n)
+            tmp = target + '.part'
+            with open(tmp, 'wb') as f:
+                f.write(data)
+            os.replace(tmp, target)
+            rescan.run_now()
+            doc = store.document_by_path(os.path.relpath(target, rescan.root))
+            evs = [e for e in store.events() if doc and doc['id'] in e['docs']]
+            return self._send(200, {'document': doc, 'events': evs})
+
         def _dispatch(self, method, parts, qs):
             if method == 'GET' and (not parts or parts == ['index.html']):
                 return self._page()
@@ -208,6 +248,8 @@ def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), resca
                 {'vehicles': store.delete_vehicle, 'events': store.delete_event, 'trips': store.delete_trip}[what](ident)
                 return self._send(200, {'ok': True})
 
+            if what == 'upload':
+                return self._upload(qs)
             body = self._json()
             if what == 'vehicles':
                 return self._send(200, store.save_vehicle({**body, 'id': ident or body.get('id')}))
@@ -236,9 +278,16 @@ class Rescan:
     """Reads the records folder again in the background, one scan at a time."""
 
     def __init__(self, store, root, extract=True):
-        self.store, self.root, self.extract = store, root, extract
+        self.store, self.root, self.extract = store, os.path.abspath(root), extract
         self.running = False
         self._lock = threading.Lock()
+        self._scan_lock = threading.Lock()   # one scan at a time, background or for an upload
+
+    def run_now(self):
+        """Scan now and wait for it (after an upload)."""
+        from .scan import scan
+        with self._scan_lock:
+            scan(self.store, self.root, extract=self.extract, log=lambda *a: None)
 
     def start(self):
         with self._lock:
@@ -250,7 +299,8 @@ class Rescan:
     def _run(self):
         from .scan import scan
         try:
-            scan(self.store, self.root, extract=self.extract, log=lambda *a: None)
+            with self._scan_lock:
+                scan(self.store, self.root, extract=self.extract, log=lambda *a: None)
         except BaseException as e:  # noqa: BLE001 - shown on the page, never kills the server
             self.store.set_setting('last_scan', {'root': self.root, 'error': str(e)})
         finally:

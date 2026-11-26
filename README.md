@@ -10,14 +10,14 @@
 A self-hosted dashboard for your vehicle records: every car you've owned, with its purchase and
 sale, service, inspections, registrations, titles, loans, insurance and accidents, plus a trip and
 mileage log. Point it at the folder where you keep your car paperwork and it builds the history
-from the file names. Python standard library and SQLite only, no other dependencies. Made in the
+from the file names; add new paperwork from the page. Python standard library and SQLite only, no other dependencies. Made in the
 same style as [healthdash](https://github.com/zspalding12083/healthdash).
 
 ![Overview tab, demo data](docs/overview.png)
 
 ## What it does
 
-- **Reads your records folder** without changing it. Each sub-folder named like
+- **Reads your records folder.** Files are only ever added to it (from the page), never changed. Each sub-folder named like
   `2024_nissan_murano` or `1998_Honda_CRV_crushed` becomes a vehicle (with typos such as
   "Nissian" understood). Each file becomes a dated document of that car, sorted by what its name
   says: `2026_04_06_oil_change_murano.pdf` is an oil change on 6 Apr 2026,
@@ -67,11 +67,18 @@ Then open http://127.0.0.1:9390. The database goes in `~/.local/share/autodash/a
 other devices on your network open it, add `--host 0.0.0.0`. Defaults can live in
 `data/local.json` (see `sample/local.example.json`).
 
-As a service on a Linux machine that holds the records:
+As a service on the Linux machine that keeps the records (a Raspberry Pi works well), under your
+own account, no sudo needed:
 
 ```bash
-sudo deploy/install.sh /home/you/Documents/Auto 9390 "Our Cars"
+deploy/install-user.sh ~/auto_records 9390 "Our Cars"
 ```
+
+Or as a system service: `sudo deploy/install.sh /home/you/auto_records 9390 "Our Cars"`.
+
+**⬆ Add files** (or drag files onto the page) saves receipts, titles and photos straight into the
+records folder, in that car's own folder, so the dashboard machine can be the one place your car
+paperwork lives. Keep a backup of that folder somewhere else.
 
 **⟳ Rescan** (or the next start) picks up files added to the folder. Changes you make in the page
 are kept: a rescan never overwrites a record or a document you have filed.
