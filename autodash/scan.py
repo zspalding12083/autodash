@@ -406,7 +406,8 @@ def learn_from_text(store, doc, text):
     document that has none, such as a photo of a receipt called IMG_4419.jpg."""
     cost, miles = guess_amounts(text)
     when = doc['date'] or labeled_date(text) or text_date(text)
-    found = classify_text(text) if doc['kind'] in (None, 'other') else None
+    # the text says what it is only when the name said nothing (img1.jpg, not 6_hour_course_cert.pdf)
+    found = classify_text(text) if classify(os.path.basename(doc['path']))[0] == ('other', 'Document') else None
     kind, title = found or (doc['kind'], None)
     if not doc.get('filed'):
         store.guess_document(doc['id'], date=when, kind=kind)
@@ -438,6 +439,8 @@ def _fill_event(store, e, doc_id, text):
         return False
     main = e['doc_id'] == doc_id
     cost, miles = guess_amounts(text) if main else (None, None)
+    if cost and any(x['doc_id'] == doc_id and x['id'] < e['id'] for x in store.events()):
+        cost = None   # one receipt for an inspection and an oil change: its total is on the first record only
     history = re.search(r'(?i)vehicle history report|carfax|autocheck', text[:2000])   # the dates are of its past
     found = (('cost', cost), ('odometer', miles), ('date', None if history else labeled_date(text)),
              ('expires', text_expires(text) if e['kind'] in EXPIRING else None))

@@ -229,6 +229,12 @@ class Ocr(unittest.TestCase):
         scan(store, os.path.join(tmp, 'r'), log=lambda *a: None)
         e = store.events()[0]
         self.assertEqual((e['kind'], e['date'], e['cost'], e['odometer'], e['expires']), ('inspection', '2024-10', 10.0, 23972, '2025-10-31'))
+        # one receipt for an inspection and an oil change: the total goes on one record, not both
+        tiny_pdf(os.path.join(tmp, 'r', '2024_nissan_murano', '2024_09_23_inspection_oil_change.pdf'),
+                 ['Invoice Date: 09/23/2024', 'Oil change and state inspection', 'Mileage: 25,100', 'Total: $179.17'])
+        scan(store, os.path.join(tmp, 'r'), log=lambda *a: None)
+        both = sorted((x['kind'], x['cost'], x['odometer']) for x in store.events() if x['date'] == '2024-09-23')
+        self.assertEqual(both, [('inspection', None, 25100), ('service', 179.17, 25100)])
         store.save_event({'id': e['id'], 'expires': '2025-11-30'})
         from autodash.scan import fill_from_text
         self.assertEqual(fill_from_text(store), 0)
