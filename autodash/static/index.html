@@ -96,6 +96,7 @@ dialog::backdrop{background:rgba(0,0,0,.45)}
 .dlg-h h2{margin:0}
 .dlg-b{padding:16px;overflow:auto;max-height:calc(92vh - 60px)}
 .docview{display:grid;grid-template-columns:1fr 320px;gap:16px}
+.docturn{display:flex;justify-content:flex-end;gap:6px;margin-bottom:6px}.docturn .btn{padding:2px 10px}
 .docview iframe{width:100%;height:70vh;border:1px solid var(--line);border-radius:8px;background:#fff}
 .doctext .pgno{font:600 11px system-ui,sans-serif;color:var(--ink3);margin:10px 0 4px;border-top:1px solid var(--line);padding-top:6px}
 .doctext .pg.hl{background:var(--accent-soft);border-left:3px solid var(--accent);padding-left:6px;margin-left:-9px}
@@ -523,7 +524,7 @@ function service(){
   const f = S.f, d = S.d;
   const rows = byYear(byCar(d.events.filter(e => e.kind === 'service'), f.scar), f.syear);
   const acc = byYear(byCar(d.events.filter(e => e.kind === 'accident'), f.scar), f.syear);
-  return `<div class="filters">${carSelect('scar', f.scar)}${yearSelect('syear', f.syear, yearsOf(d.events.filter(e => e.kind==='service')))}<span class="sep" style="flex:1"></span><button class="btn" data-act="new" data-kind="service">＋ Service</button></div>
+  return `<div class="filters">${carSelect('scar', f.scar)}${yearSelect('syear', f.syear, yearsOf(d.events.filter(e => e.kind==='service')))}<span class="sep" style="flex:1"></span>${f.scar ? `<a class="btn" href="/api/service.pdf?vehicle=${f.scar}&dl=1" title="Every service record of this car, oldest first, as a PDF">⬇ PDF</a>` : ''}<button class="btn" data-act="new" data-kind="service">＋ Service</button></div>
    <div class="panel"><h2>Service and maintenance (${rows.length})</h2>${evTable(rows, ['date','car','what','vendor','odo','cost','docs'], {empty:'No service records yet.'})}</div>
    ${acc.length ? `<div class="panel"><h2>Accidents and repairs (${acc.length})</h2>${evTable(acc, ['date','car','what','vendor','cost','docs'])}</div>` : ''}`;
 }
@@ -662,7 +663,19 @@ function docPane(ids){
   const id = ids.find(i => S.d.D[i]);
   if(!id || !S.d.records_dir) return '';
   const doc = S.d.D[id], img = /\.(jpe?g|png)$/i.test(doc.path), pdf = /\.pdf$/i.test(doc.path);
-  return pdf ? `<iframe src="/file/${id}" title="document"></iframe>` : img ? `<img src="/file/${id}" style="max-width:100%;border-radius:8px" alt="">` : `<p><a href="/file/${id}?dl=1">Download ${esc(doc.path)}</a></p>`;
+  // scans found sideways (by OCR, or turned with these buttons) are shown upright; the file is not changed
+  const rot = JSON.parse(doc.rotate || '[]'), v = rot.length ? `?v=${rot.join('-')}` : '';
+  const turn = pdf || img ? `<div class="docturn"><button class="btn" data-act="turndoc" data-id="${id}" data-left="1" title="Turn left">↺</button><button class="btn" data-act="turndoc" data-id="${id}" title="Turn right">↻</button></div>` : '';
+  return `<div data-docpane="${id}">${turn}${pdf ? `<iframe src="/file/${id}${v}" title="document"></iframe>` : img ? `<img src="/file/${id}" data-turn="${rot[0]||0}" onload="turnImg(this)" style="max-width:100%;border-radius:8px" alt="">` : `<p><a href="/file/${id}?dl=1">Download ${esc(doc.path)}</a></p>`}</div>`;
+}
+function turnImg(im){
+  // a photo turned upright: drawn onto a canvas a quarter, half or three-quarter turn round
+  const deg = +im.dataset.turn; if(!deg) return;
+  const c = document.createElement('canvas'), side = deg % 180 !== 0;
+  c.width = side ? im.naturalHeight : im.naturalWidth; c.height = side ? im.naturalWidth : im.naturalHeight;
+  const g = c.getContext('2d'); g.translate(c.width / 2, c.height / 2); g.rotate(deg * Math.PI / 180);
+  g.drawImage(im, -im.naturalWidth / 2, -im.naturalHeight / 2);
+  c.style.cssText = im.style.cssText; im.replaceWith(c);
 }
 function editEvent(e, pre={}){
   if((e && e.kind === 'fuel') || (!e && pre.kind === 'fuel')) return editFill(e || null);
@@ -789,7 +802,7 @@ function openCar(id){
   const evs = d.events.filter(e => e.vehicle_id === id);
   const dues = d.dues.filter(x => x.vehicle_id === id);
   show(`<h2>${esc(v.name)} ${vstatus(v)}</h2><div class="muted small">${[v.vin && 'VIN ' + v.vin, v.plate && (v.state||'') + ' ' + v.plate, v.folder].filter(Boolean).map(esc).join(' · ')}</div>`,
-   `<div class="filters"><button class="btn" data-act="new" data-kind="service" data-car="${id}">＋ Service</button><button class="btn" data-act="new" data-kind="inspection" data-car="${id}">＋ Inspection</button><button class="btn" data-act="new" data-kind="registration" data-car="${id}">＋ Registration</button><button class="btn" data-act="newfill" data-car="${id}">⛽ Fill-up</button><button class="btn" data-act="new" data-kind="mileage" data-car="${id}">＋ Odometer</button><button class="btn" data-act="newtrip" data-car="${id}">＋ Trip</button><span style="flex:1"></span><button class="btn" data-act="editcar" data-car="${id}">Edit details</button></div>
+   `<div class="filters"><button class="btn" data-act="new" data-kind="service" data-car="${id}">＋ Service</button><button class="btn" data-act="new" data-kind="inspection" data-car="${id}">＋ Inspection</button><button class="btn" data-act="new" data-kind="registration" data-car="${id}">＋ Registration</button><button class="btn" data-act="newfill" data-car="${id}">⛽ Fill-up</button><button class="btn" data-act="new" data-kind="mileage" data-car="${id}">＋ Odometer</button><button class="btn" data-act="newtrip" data-car="${id}">＋ Trip</button><span style="flex:1"></span><a class="btn" href="/api/service.pdf?vehicle=${id}&dl=1" title="Every service record of this car, oldest first, as a PDF">⬇ Service history PDF</a><button class="btn" data-act="editcar" data-car="${id}">Edit details</button></div>
    ${dues.length ? `<h3>Coming up</h3>${dues.map(x => `<div class="due" data-${x.last_id?'ev':'newfor'}="${x.last_id||id}" data-what="${esc(x.what)}"><div>${statusTag(x.status)}</div><div class="w">${esc(x.what)}<div class="n">${x.note?esc(x.note):''}</div></div><div class="when">${fdate(x.due)}<div class="muted">${relDays(x.due)}</div></div></div>`).join('')}` : ''}
    ${m.readings.length > 1 ? `<h3>Odometer</h3>${lineChart(m.readings, 180)}` : ''}
    <h3>Records (${evs.length})</h3>${evTable(evs, ['date','kind','what','odo','cost','docs'])}`);
@@ -805,7 +818,7 @@ async function openDoc(id){
     <div class="row-actions"><a class="btn" href="/file/${id}?dl=1">⬇ Download</a><button class="btn" data-act="savedoc" data-id="${id}">Save</button></div>
     <h3>On these records</h3>${evs.length ? evs.map(e => `<div class="hit" data-ev="${e.id}">${fdate(e.date)} · ${esc(e.title||kindName(e.kind))}</div>`).join('') : '<p class="muted small">None yet.</p>'}
     <button class="btn" data-act="recfromdoc" data-id="${id}">＋ Make a record from this document</button>
-    ${x.text ? `<h3>Text</h3><div class="doctext">${esc(x.text.slice(0, 20000))}</div>` : '<p class="hint">A scan with no text: only its name is searchable.</p>'}
+    ${x.text ? `<h3>Text</h3><div class="doctext">${esc(x.text.slice(0, 20000))}</div>` : `<p class="hint">${x.ocr ? 'OCR found no text in this scan' : 'A scan with no text yet (it is read with OCR in the background when tesseract is installed)'}: for now only its name is searchable.</p>`}
   </div></div>`);
 }
 function openPrefs(){
@@ -842,7 +855,7 @@ async function doUpload(){
     try {
       const r = await fetch(`/api/upload?vehicle=${encodeURIComponent(car)}&name=${encodeURIComponent(f.name)}`, {method:'POST', body:f});
       const j = await r.json(); if(!r.ok) throw new Error(j.error || r.statusText);
-      st.innerHTML = '<span style="color:var(--ok)">✓ ' + (j.events.length ? esc(j.events.map(e => (e.title||kindName(e.kind)) + (e.date?' · '+fdate(e.date):'')).join(', ')) : 'filed as a document') + '</span>';
+      st.innerHTML = '<span style="color:var(--ok)">✓ ' + (j.converted ? 'saved as PDF · ' : '') + (j.events.length ? esc(j.events.map(e => (e.title||kindName(e.kind)) + (e.date?' · '+fdate(e.date):'')).join(', ')) : 'filed as a document') + '</span>';
       ok++;
     } catch(e){ st.innerHTML = `<span style="color:var(--bad)">${esc(e.message)}</span>`; }
   }
@@ -906,6 +919,8 @@ document.addEventListener('click', async ev => {
       if(a === 'editcar'){ show(`<h2>${esc(car(+ds.car))}</h2>`, editCar(S.d.V[+ds.car])); return bindCarForm(); }
       if(a === 'savecar'){ const v = S.editingCar; try { await api(v.id ? `/api/vehicles/${v.id}` : '/api/vehicles', {method:'POST', body: formData($('#vf'))}); dlg.close(); refresh(); } catch(e){ $('#vferr').textContent = e.message; } return; }
       if(a === 'delcar'){ if(confirm('Delete this vehicle? Its records and documents stay, with no vehicle.')){ await api(`/api/vehicles/${S.editingCar.id}`, {method:'DELETE'}); dlg.close(); refresh(); } return; }
+      if(a === 'turndoc'){ const x = await api(`/api/documents/${ds.id}/rotate`, {method:'POST', body:{left: !!ds.left}});
+        S.d.D[+ds.id].rotate = x.rotate; const p = $(`[data-docpane="${ds.id}"]`); if(p) p.outerHTML = docPane([+ds.id]); return; }
       if(a === 'savedoc'){ await api(`/api/documents/${ds.id}`, {method:'POST', body: formData($('#docf'))}); await load(); return openDoc(+ds.id); }
       if(a === 'recfromdoc'){ const x = S.d.D[+ds.id]; return editEvent(null, {kind: x.kind==='other'?'service':x.kind, vehicle_id: x.vehicle_id, date: x.date, docs:[x.id], title: ''}); }
       if(a === 'reviewall'){ if(confirm(`Mark all ${review().length} records as checked?`)){ for(const e of review()) await api(`/api/events/${e.id}`, {method:'POST', body:{needs_review:0}}); refresh(); } return; }

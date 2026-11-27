@@ -141,6 +141,102 @@ class Fuel(unittest.TestCase):
         self.assertEqual(st['gallons'], 35)
 
 
+INSPECTION = ['STATE OF NEW YORK', 'VEHICLE INSPECTION REPORT', 'Make Nissan Model Murano Year 2024',
+              'Odometer: 52,140', 'Inspection Result: PASS', 'Emissions: PASS   Safety: PASS',
+              'Inspection Date: 04/29/2026', 'Facility: Example Auto Care', 'Total: $21.00',
+              'The result of the inspection will be sent to DMV within 24 hours.']
+
+
+def sideways_photo(lines):
+    """A photo (JPEG bytes, no text layer) of a page of `lines`, taken a quarter turn round."""
+    import subprocess
+    from autodash.pdf import jpeg_pdf
+    tmp = tempfile.mkdtemp()
+    tiny_pdf(os.path.join(tmp, 'a.pdf'), lines)
+
+    def render(src, out):
+        subprocess.run(['pdftoppm', '-r', '150', '-jpeg', '-singlefile', src, os.path.join(tmp, out)], check=True)
+        with open(os.path.join(tmp, out + '.jpg'), 'rb') as f:
+            return f.read()
+    with open(os.path.join(tmp, 'b.pdf'), 'wb') as f:
+        f.write(jpeg_pdf([(render(os.path.join(tmp, 'a.pdf'), 'a'), 90)], 150))   # shown turned
+    return render(os.path.join(tmp, 'b.pdf'), 'b')                                # and photographed like that
+
+
+def sideways_scan(path, lines):
+    """A scanned PDF (page images, no text) of `lines`, scanned a quarter turn round."""
+    from autodash.pdf import jpeg_pdf
+    with open(path, 'wb') as f:
+        f.write(jpeg_pdf([(sideways_photo(lines), 0)], 150))
+
+
+class Ocr(unittest.TestCase):
+    @unittest.skipUnless(__import__('autodash.scan').scan.ocr_available(), 'tesseract and pdftoppm are not installed')
+    def test_sideways_scan(self):
+        from autodash.scan import ocr_pending
+        tmp = tempfile.mkdtemp()
+        store = Store(os.path.join(tmp, 't.db'))
+        os.makedirs(os.path.join(tmp, 'r', '2024_nissan_murano'))
+        path = os.path.join(tmp, 'r', '2024_nissan_murano', '2026_04_29_inspection.pdf')
+        sideways_scan(path, INSPECTION)
+        scan(store, os.path.join(tmp, 'r'), log=lambda *a: None)
+        d = store.documents()[0]
+        self.assertEqual((d['chars'], d['ocr']), (0, None))
+        self.assertEqual(ocr_pending(store, os.path.join(tmp, 'r'), log=lambda *a: None), 1)
+        d = store.document(d['id'])
+        self.assertIn('INSPECTION REPORT', d['text'])
+        self.assertEqual(json.loads(d['rotate']), [270])                # turned upright for viewing
+        self.assertEqual([x['id'] for x in store.search('Emissions')['documents']], [d['id']])   # searchable now
+        ev = store.events()[0]
+        self.assertEqual((ev['cost'], ev['odometer']), (21.0, 52140))   # from the text OCR found
+        self.assertEqual(ocr_pending(store, os.path.join(tmp, 'r'), log=lambda *a: None), 0)   # read once
+        self.assertIsNone(store.rotate_document(d['id'])['rotate'])     # a quarter turn more is upright as scanned
+        store.close()
+
+    def test_reading_text(self):
+        from autodash.scan import classify_text, jpeg_orientation, text_date
+        today = date(2026, 11, 27)
+        self.assertEqual(text_date('Date: 04/29/2026  Next service due 10/29/2027', today), '2026-04-29')
+        self.assertEqual(text_date('Next due 1/5/2027. Invoice date Sep 18, 2026', today), '2026-09-18')
+        self.assertEqual(text_date('printed 2026-03-02', today), '2026-03-02')
+        self.assertIsNone(text_date('Model 2024, VIN 5N1AZ', today))
+        self.assertEqual(classify_text('\n'.join(INSPECTION)), ('inspection', 'State inspection'))
+        self.assertEqual(classify_text('Full synthetic oil change, 0W-20, oil filter. Labor 0.5'), ('service', 'Oil change'))
+        self.assertEqual(classify_text('Regular unleaded 11.2 gallons PUMP 4'), ('fuel', 'Fuel'))
+        self.assertIsNone(classify_text('a photo of a car'))
+        exif = (b'Exif\0\0' + b'MM\0\x2a\0\0\0\x08' + b'\0\x01' + b'\x01\x12\0\x03\0\0\0\x01\0\x06\0\0' + b'\0\0\0\0')
+        jpg = b'\xff\xd8' + b'\xff\xe1' + (len(exif) + 2).to_bytes(2, 'big') + exif + b'\xff\xda\0\x02'
+        self.assertEqual(jpeg_orientation(jpg), 90)   # a phone held upright: turn a quarter clockwise
+        self.assertEqual(jpeg_orientation(b'\xff\xd8\xff\xda\0\x02'), 0)
+
+    @unittest.skipUnless(__import__('autodash.scan').scan.ocr_available(), 'tesseract and pdftoppm are not installed')
+    def test_photo_upload(self):
+        from autodash.server import Rescan
+        tmp = tempfile.mkdtemp()
+        store = Store(os.path.join(tmp, 't.db'))
+        os.makedirs(os.path.join(tmp, 'r', '2024_nissan_murano'))
+        scan(store, os.path.join(tmp, 'r'), log=lambda *a: None)
+        car = store.vehicles()[0]
+        httpd = ThreadingHTTPServer(('127.0.0.1', 0), make_handler(store, os.path.join(tmp, 'r'), rescan=Rescan(store, os.path.join(tmp, 'r'))))
+        threading.Thread(target=httpd.serve_forever, daemon=True).start()
+        base = f'http://127.0.0.1:{httpd.server_address[1]}'
+        try:
+            req = urllib.request.Request(f'{base}/api/upload?vehicle={car["id"]}&name=IMG_4419.JPG', data=sideways_photo(INSPECTION),
+                                         method='POST', headers={'Origin': base})
+            r = json.load(urllib.request.urlopen(req))
+        finally:
+            httpd.shutdown()
+        self.assertTrue(r['converted'])
+        self.assertEqual(r['document']['path'], '2024_nissan_murano/IMG_4419.pdf')
+        with open(os.path.join(tmp, 'r', r['document']['path']), 'rb') as f:
+            self.assertIn(b'/Rotate 270', f.read())                       # the PDF itself is upright
+        self.assertEqual(r['document']['rotate'], None)                   # so the viewer needn't turn it
+        self.assertEqual((r['document']['date'], r['document']['kind']), ('2026-04-29', 'inspection'))
+        self.assertEqual([(e['kind'], e['date'], e['cost'], e['odometer'], e['needs_review']) for e in r['events']],
+                         [('inspection', '2026-04-29', 21.0, 52140, 1)])   # read from the photo's text
+        store.close()
+
+
 class Server(unittest.TestCase):
     def test_host_ok(self):
         self.assertTrue(host_ok('192.168.1.20:9390'))
@@ -173,6 +269,16 @@ class Server(unittest.TestCase):
             self.assertEqual(json.load(urllib.request.urlopen(req))['miles'], 40)
             csv = urllib.request.urlopen(base + '/api/trips.csv?purpose=work').read().decode('utf-8-sig')
             self.assertIn('2026-02-01', csv)
+            # a car's service history as a PDF
+            civic = next(v for v in s['vehicles'] if v['model'] == 'Civic')
+            r = urllib.request.urlopen(f'{base}/api/service.pdf?vehicle={civic["id"]}&dl=1')
+            body = r.read()
+            self.assertTrue(body.startswith(b'%PDF') and body.rstrip().endswith(b'%%EOF'))
+            self.assertIn('attachment', r.headers['Content-Disposition'])
+            self.assertIn(b'Service and maintenance', body)
+            with self.assertRaises(urllib.error.HTTPError) as e:
+                urllib.request.urlopen(f'{base}/api/service.pdf?vehicle=9999')
+            self.assertEqual(e.exception.code, 404)
             # adding a file puts it in the vehicle's folder and reads it in
             civic = next(v for v in s['vehicles'] if v['model'] == 'Civic')
             with open(os.path.join(tmp, 'r', civic['folder'], '2022_02_10_oil_change.pdf'), 'rb') as f:

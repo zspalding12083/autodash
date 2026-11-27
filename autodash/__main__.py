@@ -29,7 +29,7 @@ def main(argv=None):
     c = sub.add_parser('scan', help='read the records folder into the database and exit')
     c.add_argument('--db', default=config.DB)
     c.add_argument('--records', default=config.RECORDS)
-    c.add_argument('--no-text', action='store_true', help='skip reading the text inside PDFs (faster)')
+    c.add_argument('--no-text', action='store_true', help='skip reading the text inside PDFs and OCR of scans (faster)')
 
     d = sub.add_parser('demo', help='run on made-up sample data in a throwaway database')
     d.add_argument('--port', type=int, default=config.PORT)
@@ -52,6 +52,12 @@ def main(argv=None):
         store = Store(a.db)
         counts = scan(store, a.records, extract=not a.no_text)
         print(', '.join(f'{v} {k.replace("_", " ")}' for k, v in counts.items()) or 'nothing new')
+        if not a.no_text:
+            from .scan import ocr_available, ocr_pending
+            if ocr_available():
+                print(f'{ocr_pending(store, a.records)} scans read with OCR')
+            else:
+                print('scans are not read: install tesseract-ocr and poppler-utils for OCR')
         store.close()
     elif a.cmd == 'demo':
         from .demo import demo

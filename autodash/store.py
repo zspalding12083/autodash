@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS vehicles(
   oil_miles INTEGER, oil_months INTEGER, notes TEXT);
 CREATE TABLE IF NOT EXISTS documents(
   id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, vehicle_id INTEGER, kind TEXT, date TEXT, title TEXT,
-  size INTEGER, mtime REAL, pages INTEGER, text TEXT, missing INTEGER DEFAULT 0, filed INTEGER DEFAULT 0);
+  size INTEGER, mtime REAL, pages INTEGER, text TEXT, missing INTEGER DEFAULT 0, filed INTEGER DEFAULT 0,
+  ocr INTEGER, rotate TEXT);
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY, vehicle_id INTEGER, kind TEXT NOT NULL, date TEXT, expires TEXT, odometer INTEGER,
   vendor TEXT, title TEXT, items TEXT, cost REAL, gallons REAL, partial INTEGER DEFAULT 0, result TEXT, notes TEXT, doc_id INTEGER,
@@ -118,6 +119,10 @@ class Store:
                 self.db.execute('ALTER TABLE events ADD COLUMN gallons REAL')
             if 'partial' not in have:
                 self.db.execute('ALTER TABLE events ADD COLUMN partial INTEGER DEFAULT 0')
+            have = {r['name'] for r in self.db.execute('PRAGMA table_info(documents)')}
+            for col, typ in (('ocr', 'INTEGER'), ('rotate', 'TEXT')):
+                if col not in have:
+                    self.db.execute(f'ALTER TABLE documents ADD COLUMN {col} {typ}')
             self.db.commit()
 
     def close(self):
@@ -311,11 +316,11 @@ class Store:
     # ---- documents ---------------------------------------------------------------------
 
     def documents(self):
-        return self._rows('SELECT id, path, vehicle_id, kind, date, title, size, pages, missing, filed, '
+        return self._rows('SELECT id, path, vehicle_id, kind, date, title, size, pages, missing, filed, rotate, ocr, '
                           'length(COALESCE(text,\'\')) AS chars FROM documents ORDER BY COALESCE(date,\'\') DESC, path')
 
     def document(self, did, text=True):
-        cols = '*' if text else 'id, path, vehicle_id, kind, date, title, size, mtime, pages, missing, filed'
+        cols = '*' if text else 'id, path, vehicle_id, kind, date, title, size, mtime, pages, missing, filed, rotate, ocr'
         r = self._rows(f'SELECT {cols} FROM documents WHERE id=?', (did,))
         return r[0] if r else None
 
@@ -327,8 +332,8 @@ class Store:
     def upsert_document(self, d):
         """Add or refresh one document by its path. Returns (id, is_new)."""
         old = self.document_by_path(d['path'])
-        cols = ('path', 'vehicle_id', 'kind', 'date', 'title', 'size', 'mtime', 'pages', 'text', 'missing')
-        vals = {k: d.get(k) for k in cols}
+        cols = ('path', 'vehicle_id', 'kind', 'date', 'title', 'size', 'mtime', 'pages', 'text', 'missing', 'ocr', 'rotate')
+        vals = {k: d.get(k) for k in cols}   # a changed file is read (and OCR'd) again: ocr and rotate start over
         vals['missing'] = 0
         with self.lock:
             if old:
@@ -354,6 +359,38 @@ class Store:
                 d['filed'] = 1   # a person filed it: a rescan must not change it back
                 self.db.execute(f'UPDATE documents SET {",".join(k + "=?" for k in d)} WHERE id=?', (*d.values(), did))
                 self.db.commit()
+        return self.document(did, text=False)
+
+    def ocr_todo(self):
+        """Documents that may be scans and haven't been through OCR yet (the caller checks the file type)."""
+        return self._rows("SELECT id, path FROM documents WHERE ocr IS NULL AND missing=0 AND length(trim(COALESCE(text,''))) < 20 "
+                          "ORDER BY COALESCE(date,'') DESC")
+
+    def set_ocr(self, did, text, rotate, pages=None):
+        """Keep what OCR found: the text (searchable from now on) and how each page has to be turned to be upright."""
+        with self.lock:
+            self.db.execute('UPDATE documents SET ocr=1, text=?, rotate=?, pages=COALESCE(pages, ?) WHERE id=?',
+                            (text or None, json.dumps(rotate) if any(rotate or []) else None, pages, did))
+            self.db.commit()
+
+    def guess_document(self, did, date=None, kind=None):
+        """A date and kind found in a document's text, for a document no one has filed by hand."""
+        with self.lock:
+            self.db.execute('UPDATE documents SET date=COALESCE(date, ?), kind=COALESCE(?, kind) WHERE id=? AND filed=0',
+                            (date, kind, did))
+            self.db.commit()
+
+    def rotate_document(self, did, by=90):
+        """Turn every page of a document a quarter turn (clockwise) for viewing; the file is not changed."""
+        d = self.document(did, text=False)
+        if not d:
+            raise ValidationError('no such document')
+        rot = json.loads(d['rotate'] or '[]')
+        rot += [rot[-1] if rot else 0] * max(0, (d['pages'] or 1) - len(rot))
+        rot = [(r + by) % 360 for r in rot]
+        with self.lock:
+            self.db.execute('UPDATE documents SET rotate=? WHERE id=?', (json.dumps(rot) if any(rot) else None, did))
+            self.db.commit()
         return self.document(did, text=False)
 
     def mark_missing(self, present_paths):

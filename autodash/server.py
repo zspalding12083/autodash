@@ -100,6 +100,7 @@ def costs_csv(store, year=None, vehicle=None):
 
 def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), rescan=None):
     records_dir = os.path.abspath(records_dir) if records_dir else None
+    _turned = {}   # the last few sideways scans shown turned upright
 
     class Handler(BaseHTTPRequestHandler):
         server_version = 'autodash'
@@ -186,6 +187,19 @@ def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), resca
             if not full.startswith(os.path.realpath(records_dir) + os.sep) or not os.path.isfile(full):
                 return self._err(404, 'the file is no longer in the records folder')
             ext = os.path.splitext(full)[1].lower()
+            rot = json.loads(d.get('rotate') or '[]')
+            if ext == '.pdf' and any(rot) and qs.get('dl') != '1':
+                # a scan with pages sideways or upside down: shown turned upright (downloads stay as they are)
+                key = (d['id'], os.path.getmtime(full), tuple(rot))
+                body = _turned.get(key)
+                if body is None:
+                    from .scan import turned_pdf
+                    body = _turned[key] = turned_pdf(full, rot)
+                    while len(_turned) > 6:
+                        _turned.pop(next(iter(_turned)))
+                if body:
+                    return self._send(200, body, 'application/pdf',
+                                      {'Content-Disposition': f"inline; filename*=UTF-8''{quote(os.path.basename(full))}"})
             with open(full, 'rb') as f:
                 body = f.read()
             disp = 'inline' if ext in INLINE and qs.get('dl') != '1' else 'attachment'
@@ -220,14 +234,33 @@ def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), resca
                 i += 1
                 target = os.path.join(d, f'{stem} ({i}){ext.lower()}')
             data = self.rfile.read(n)
+            converted = False
+            if ext.lower() in ('.jpg', '.jpeg') and data[:3] == b'\xff\xd8\xff':
+                # a photo of a receipt is kept as a PDF (the same image inside, turned upright)
+                from .scan import photo_pdf
+                try:
+                    data, converted = photo_pdf(data), True
+                except ValueError:
+                    pass
+                else:
+                    target, i = os.path.join(d, stem + '.pdf'), 1
+                    while os.path.exists(target):
+                        i += 1
+                        target = os.path.join(d, f'{stem} ({i}).pdf')
             tmp = target + '.part'
             with open(tmp, 'wb') as f:
                 f.write(data)
             os.replace(tmp, target)
-            rescan.run_now()
+            rescan.run_now(ocr=False)
             doc = store.document_by_path(os.path.relpath(target, rescan.root))
+            if doc and converted:
+                from .scan import ocr_available, ocr_one
+                if ocr_available():   # one page: read it now, so the answer says what it is
+                    ocr_one(store, rescan.root, doc['id'], log=lambda *a: None)
+                    doc = store.document(doc['id'], text=False)
+            threading.Thread(target=rescan.ocr, daemon=True).start()
             evs = [e for e in store.events() if doc and doc['id'] in e['docs']]
-            return self._send(200, {'document': doc, 'events': evs})
+            return self._send(200, {'document': doc, 'events': evs, 'converted': converted})
 
         def _dispatch(self, method, parts, qs):
             if method == 'GET' and (not parts or parts == ['index.html']):
@@ -259,6 +292,14 @@ def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), resca
                     body = costs_csv(store, qs.get('year'), qs.get('vehicle'))
                     name = f"auto-costs-{qs.get('year', 'all')}.csv"
                     return self._send(200, body, 'text/csv; charset=utf-8', {'Content-Disposition': f'attachment; filename="{name}"'})
+                if what == 'service.pdf':
+                    from .pdf import filename, service_history_pdf
+                    body = service_history_pdf(store, qs['vehicle']) if (qs.get('vehicle') or '').isdigit() else None
+                    if not body:
+                        return self._err(404, 'no such vehicle')
+                    disp = 'attachment' if qs.get('dl') == '1' else 'inline'
+                    return self._send(200, body, 'application/pdf',
+                                      {'Content-Disposition': f'{disp}; filename="{filename(store, qs["vehicle"])}"'})
                 if what == 'export':
                     s = {k: v for k, v in store.summary().items() if k in ('vehicles', 'events', 'trips', 'documents', 'settings')}
                     s['exported'] = date.today().isoformat()
@@ -286,6 +327,8 @@ def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), resca
                 return self._send(200, store.save_event({**body, 'id': ident or body.get('id')}))
             if what == 'trips':
                 return self._send(200, store.save_trip({**body, 'id': ident or body.get('id')}))
+            if what == 'documents' and ident and rest[1:] == ['rotate']:
+                return self._send(200, store.rotate_document(ident, 270 if body.get('left') else 90))
             if what == 'documents' and ident:
                 return self._send(200, store.update_document(ident, body))
             if what == 'settings':
@@ -308,12 +351,33 @@ class Rescan:
         self.running = False
         self._lock = threading.Lock()
         self._scan_lock = threading.Lock()   # one scan at a time, background or for an upload
+        self._ocr_lock = threading.Lock()    # OCR runs after a scan, without holding up uploads
+        self._ocr_again = False
 
-    def run_now(self):
+    def run_now(self, ocr=True):
         """Scan now and wait for it (after an upload)."""
         from .scan import scan
         with self._scan_lock:
             scan(self.store, self.root, extract=self.extract, log=lambda *a: None)
+        if self.extract and ocr:
+            threading.Thread(target=self.ocr, daemon=True).start()
+
+    def ocr(self):
+        """Read any new scans with OCR (in the background: it takes a few seconds a page)."""
+        from .scan import ocr_pending
+        if not self._ocr_lock.acquire(blocking=False):
+            self._ocr_again = True   # the one running now will look again when it is done
+            return
+        try:
+            while True:
+                self._ocr_again = False
+                ocr_pending(self.store, self.root, log=lambda *a: None)
+                if not self._ocr_again:
+                    break
+        except Exception as e:  # noqa: BLE001 - never kills the server
+            self.store.set_setting('last_ocr_error', str(e))
+        finally:
+            self._ocr_lock.release()
 
     def start(self):
         with self._lock:
@@ -327,6 +391,8 @@ class Rescan:
         try:
             with self._scan_lock:
                 scan(self.store, self.root, extract=self.extract, log=lambda *a: None)
+            if self.extract:
+                self.ocr()
         except BaseException as e:  # noqa: BLE001 - shown on the page, never kills the server
             self.store.set_setting('last_scan', {'root': self.root, 'error': str(e)})
         finally:

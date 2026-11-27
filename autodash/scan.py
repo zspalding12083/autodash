@@ -11,8 +11,9 @@ its sub-folders) becomes a document of that vehicle. The file's name says the re
 
 Documents that say what happened (service, inspection, registration, purchase, sale, title,
 loan, insurance, accident, warranty) also get a record on the timeline, marked "needs review"
-so you can fill in the cost, mileage and anything the name could not say. Scanned PDFs with no
-text are fine: only their names are read. Text, when a PDF has some, is searchable.
+so you can fill in the cost, mileage and anything the name could not say. Text, when a PDF has
+some, is searchable. Scans (PDFs with no text, and photos) are read with OCR afterwards when
+tesseract is installed (see ocr_pending), which also finds pages scanned sideways or upside down.
 """
 
 import calendar
@@ -21,6 +22,9 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
+import threading
+from datetime import date, timedelta
 from collections import Counter
 
 FILE_EXT = {'.pdf', '.jpg', '.jpeg', '.png', '.heic', '.tif', '.tiff', '.xlsx', '.xls', '.csv', '.doc', '.docx', '.txt'}
@@ -227,6 +231,217 @@ def pdf_text(path, timeout=40):
     pages = text.count('\f') or None
     text = text.replace('\f', '\n\f\n')
     return (text if text.strip() else ''), pages
+
+
+OCR_EXT = {'.pdf', '.jpg', '.jpeg', '.png', '.tif', '.tiff'}
+OCR_PAGES = 20   # the first pages of a long scan are read; the rest stay found by name
+
+
+def ocr_available():
+    return bool(shutil.which('tesseract') and shutil.which('pdftoppm'))
+
+
+def _tess(img, *args, timeout=120):
+    try:
+        r = subprocess.run(['tesseract', img, '-', '--dpi', '200', *args], capture_output=True, timeout=timeout)
+        return r.stdout.decode('utf-8', 'replace')
+    except (subprocess.TimeoutExpired, OSError):
+        return ''
+
+
+def page_rotation(img):
+    """How far (degrees clockwise) a page image has to be turned to be upright: 0 when it already
+    is, or when there is too little text to tell."""
+    out = _tess(img, '--psm', '0', timeout=60)
+    m = re.search(r'Rotate:\s*(\d+)', out)
+    c = re.search(r'Orientation confidence:\s*([\d.]+)', out)
+    return int(m[1]) % 360 if m and c and float(c[1]) >= 2 else 0
+
+
+def ocr_file(path):
+    """(text, rotation of each page, pages) of a scanned PDF or a photo, by OCR."""
+    ext = os.path.splitext(path)[1].lower()
+    with tempfile.TemporaryDirectory(prefix='autodash-ocr-') as tmp:
+        if ext == '.pdf':
+            try:
+                subprocess.run(['pdftoppm', '-r', '200', '-gray', '-png', '-l', str(OCR_PAGES), path, os.path.join(tmp, 'p')],
+                               capture_output=True, timeout=300)
+            except (subprocess.TimeoutExpired, OSError):
+                return '', [], None
+            imgs = sorted(os.path.join(tmp, f) for f in os.listdir(tmp))
+        else:
+            imgs = [path]
+        texts, rots = [], []
+        for img in imgs:
+            rots.append(page_rotation(img))
+            texts.append(_tess(img, '--psm', '1', '-l', 'eng').strip())   # psm 1 turns the page itself before reading
+    text = '\n\f\n'.join(texts)
+    return (text if text.strip() else ''), rots, len(imgs) or None
+
+
+def turned_pdf(path, rotations, dpi=120, max_pages=60):
+    """A copy of a scanned PDF for viewing, each page turned by its rotation (the file is not changed)."""
+    from .pdf import jpeg_pdf
+    with tempfile.TemporaryDirectory(prefix='autodash-turn-') as tmp:
+        try:
+            subprocess.run(['pdftoppm', '-r', str(dpi), '-jpeg', '-jpegopt', 'quality=85', '-l', str(max_pages),
+                            path, os.path.join(tmp, 'p')], capture_output=True, timeout=300)
+        except (subprocess.TimeoutExpired, OSError):
+            return None
+        pages = []
+        for i, f in enumerate(sorted(os.listdir(tmp))):
+            with open(os.path.join(tmp, f), 'rb') as fh:
+                pages.append((fh.read(), rotations[i] if i < len(rotations) else 0))
+    return jpeg_pdf(pages, dpi) if pages else None
+
+
+_OCR_LOCK = threading.Lock()   # one OCR at a time (an upload's, or the background pass's)
+
+
+def ocr_one(store, root, did, log=print):
+    """OCR one document if it is a scan not read yet, and learn what its text says. True if read."""
+    with _OCR_LOCK:
+        d = store.document(did)
+        full = os.path.join(root, d['path']) if d else ''
+        if (not d or d['ocr'] is not None or len((d['text'] or '').strip()) >= 20 or d['missing']
+                or os.path.splitext(d['path'])[1].lower() not in OCR_EXT or not os.path.isfile(full)):
+            return False
+        text, rots, pages = ocr_file(full)
+        store.set_ocr(did, text, rots, pages)
+        log(f'OCR: {d["path"]}' + (f' (turned {rots})' if any(rots) else ''))
+        if text:
+            learn_from_text(store, d, text)
+        return True
+
+
+def ocr_pending(store, root, log=print):
+    """OCR every scan in the records folder that hasn't been yet, one at a time (each is kept as it
+    is done, so stopping part way loses nothing). Returns how many were read."""
+    if not ocr_available():
+        return 0
+    return sum(ocr_one(store, root, d['id'], log) for d in store.ocr_todo())
+
+
+# What a document's text says it is. Each match counts; the kind with the most wins. Unlike a file
+# name, a receipt's text says many things ("receipt", "DMV"), so these look for what only that
+# kind of paper says.
+TEXT_RULES = [
+    (r'inspection (?:report|result|station|sticker|type|date)|emissions|safety (?:inspection|result)', 'inspection', 'State inspection'),
+    (r'oil (?:change|filter)|synthetic|\blube\b|\b[05]w-?[1-4]0\b', 'service', 'Oil change'),
+    (r'\btires?\b|alignment|mount (?:and|&) balance|tread', 'service', 'Tires'),
+    (r'\bbrakes?\b|rotors?\b|brake pads?', 'service', 'Brakes'),
+    (r'registration (?:renewal|fee|certificate|expires)|vehicle registration|renew(?:al)? notice', 'registration', 'Registration'),
+    (r'insurance|policy (?:number|period)|premium|declarations|coverage', 'insurance', 'Insurance'),
+    (r'lien (?:release|holder)|\bloan\b|finance charge|amount financed|payoff', 'loan', 'Financing'),
+    (r'certificate of title', 'title', 'Title'),
+    (r'gallons|unleaded|price ?/ ?gal|\bpump\b', 'fuel', 'Fuel'),
+    (r'\btolls?\b|e-?z ?pass|parking', 'tolls', 'Tolls & parking'),
+    (r'car ?wash|detailing', 'wash', 'Wash & detail'),
+    (r'bill of sale|buyer.?s guide|purchase agreement|odometer disclosure|retail installment', 'purchase', 'Purchase'),
+    (r'collision|\bclaim\b|body shop|deductible|estimate of repair', 'accident', 'Accident / repair'),
+    (r'autozone|advance auto|napa|o.?reilly|part (?:no|number|#)', 'parts', 'Parts & accessories'),
+    (r'\blabor\b|repair order|invoice|technician|service advisor', 'service', 'Service'),
+]
+
+
+def classify_text(text):
+    """(kind, title) a document's text points to, or None."""
+    low = text.lower()
+    best, score = None, 0
+    for rx, kind, title in TEXT_RULES:
+        n = len(re.findall(rx, low))
+        if n > score:
+            best, score = (kind, title), n
+    return best
+
+
+def text_date(text, today=None):
+    """The first date in a document's text that isn't in the future (a receipt's next-service date is)."""
+    latest = (today or date.today()) + timedelta(days=1)
+    mon = {m.lower(): i for i, m in enumerate(calendar.month_abbr) if m}
+    rx = (r'(?<!\d)(\d{1,2})[/-](\d{1,2})[/-](\d{4}|\d{2})(?![\d/])'      # 04/29/2026, 4-29-26
+          r'|(?<!\d)(\d{4})-(\d{2})-(\d{2})(?!\d)'                        # 2026-04-29
+          r'|\b([A-Za-z]{3})[a-z]*\.? (\d{1,2}),? (\d{4})\b')               # Apr 29, 2026 / April 29 2026
+    for m in re.finditer(rx, text):
+        try:
+            if m[1]:
+                y = int(m[3]) + (2000 if len(m[3]) == 2 and int(m[3]) < 70 else 1900 if len(m[3]) == 2 else 0)
+                d = date(y, int(m[1]), int(m[2]))
+            elif m[4]:
+                d = date(int(m[4]), int(m[5]), int(m[6]))
+            elif m[7].lower() in mon:
+                d = date(int(m[9]), mon[m[7].lower()], int(m[8]))
+            else:
+                continue
+        except ValueError:
+            continue
+        if date(1980, 1, 1) <= d <= latest:
+            return d.isoformat()
+    return None
+
+
+def learn_from_text(store, doc, text):
+    """What a scan's text says that its name did not: the date and kind of a document no one has
+    filed by hand, the cost and mileage of its records, and a record (waiting in Needs review) for a
+    document that has none, such as a photo of a receipt called IMG_4419.jpg."""
+    cost, miles = guess_amounts(text)
+    when = doc['date'] or text_date(text)
+    found = classify_text(text) if doc['kind'] in (None, 'other') else None
+    kind, title = found or (doc['kind'], None)
+    if not doc.get('filed'):
+        store.guess_document(doc['id'], date=when, kind=kind)
+    evs = [e for e in store.events() if doc['id'] in e['docs']]
+    for e in evs:
+        if e.get('needs_review'):
+            upd = {k: v for k, v in (('cost', cost if e['doc_id'] == doc['id'] else None), ('odometer', miles), ('date', when))
+                   if v and e.get(k) is None}
+            if upd:
+                store.save_event({'id': e['id'], **upd})
+    if evs or not found or kind not in EVENT_KINDS:
+        return
+    same = _same_event(store, doc['vehicle_id'], kind, title, when)   # the second page of the same receipt
+    if same:
+        store.link_doc(same['id'], doc['id'])
+        upd = {k: v for k, v in (('cost', cost), ('odometer', miles)) if v and same.get(k) is None}
+        if upd:
+            store.save_event({'id': same['id'], **upd})
+    else:
+        store.save_event({'vehicle_id': doc['vehicle_id'], 'kind': kind, 'date': when, 'title': title, 'cost': cost,
+                          'odometer': miles, 'doc_id': doc['id'], 'needs_review': 1})
+
+
+def jpeg_orientation(data):
+    """Degrees clockwise a camera photo is meant to be turned (its EXIF orientation), else 0."""
+    i = 2
+    while i < len(data) - 4 and data[i] == 0xFF:
+        marker, n = data[i + 1], int.from_bytes(data[i + 2:i + 4], 'big')
+        if marker == 0xE1 and data[i + 4:i + 10] == b'Exif\0\0':
+            t = data[i + 10:i + 2 + n]
+            bo = 'little' if t[:2] == b'II' else 'big'
+            ifd = int.from_bytes(t[4:8], bo)
+            for k in range(int.from_bytes(t[ifd:ifd + 2], bo)):
+                e = t[ifd + 2 + 12 * k:ifd + 14 + 12 * k]
+                if int.from_bytes(e[:2], bo) == 0x0112:
+                    return {3: 180, 6: 90, 8: 270}.get(int.from_bytes(e[8:10], bo), 0)
+            return 0
+        if marker == 0xDA:
+            break
+        i += 2 + n
+    return 0
+
+
+def photo_pdf(data):
+    """A photo (JPEG bytes) as a one-page PDF holding the very same image, turned upright: by its
+    text when OCR can tell, else by the camera's orientation."""
+    from .pdf import jpeg_pdf, jpeg_size
+    w, h, _ = jpeg_size(data)
+    rot = 0
+    if shutil.which('tesseract'):
+        with tempfile.NamedTemporaryFile(suffix='.jpg') as f:
+            f.write(data)
+            f.flush()
+            rot = page_rotation(f.name)
+    return jpeg_pdf([(data, rot or jpeg_orientation(data))], max(72, max(w, h) / 11))   # long side 11 inches
 
 
 def guess_amounts(text):
