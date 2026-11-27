@@ -204,10 +204,36 @@ class Ocr(unittest.TestCase):
         self.assertEqual(classify_text('Full synthetic oil change, 0W-20, oil filter. Labor 0.5'), ('service', 'Oil change'))
         self.assertEqual(classify_text('Regular unleaded 11.2 gallons PUMP 4'), ('fuel', 'Fuel'))
         self.assertIsNone(classify_text('a photo of a car'))
+        from autodash.scan import guess_amounts, text_expires
+        self.assertEqual(text_expires('Inspection Date: 4/29/2026 9:52 AM Expiration Date: 04/30/2027 Stic'), '2027-04-30')
+        self.assertIsNone(text_expires('Inspection Date: 4/29/2026'))
+        from autodash.scan import labeled_date
+        self.assertIsNone(labeled_date('Crushed Title Brand Issued - 118,102 miles - 08/02/2018'))   # a history report's entry
+        self.assertEqual(labeled_date('Invoice Date: 09/18/2026  Next due 03/18/2027'), '2026-09-18')
+        self.assertEqual(guess_amounts('Fee\nIN: 0719800733   $10.00)\nMILEAGE   23,972'), (10.0, 23972))   # one amount: the fee
+        self.assertEqual(guess_amounts('Parts $45.00  Labor $67.90'), (None, None))                        # several, no total: unknown
         exif = (b'Exif\0\0' + b'MM\0\x2a\0\0\0\x08' + b'\0\x01' + b'\x01\x12\0\x03\0\0\0\x01\0\x06\0\0' + b'\0\0\0\0')
         jpg = b'\xff\xd8' + b'\xff\xe1' + (len(exif) + 2).to_bytes(2, 'big') + exif + b'\xff\xda\0\x02'
         self.assertEqual(jpeg_orientation(jpg), 90)   # a phone held upright: turn a quarter clockwise
         self.assertEqual(jpeg_orientation(b'\xff\xd8\xff\xda\0\x02'), 0)
+
+    def test_fill_from_text(self):
+        """A text PDF's record gets its fee, mileage and expiry from the text after a scan; what a
+        person entered is left alone."""
+        tmp = tempfile.mkdtemp()
+        store = Store(os.path.join(tmp, 't.db'))
+        os.makedirs(os.path.join(tmp, 'r', '2024_nissan_murano'))
+        tiny_pdf(os.path.join(tmp, 'r', '2024_nissan_murano', '2024_10_Murano_inspection.pdf'),
+                 ['VEHICLE INSPECTION REPORT', 'Inspection Date: 10/16/2024  Expiration Date: 10/31/2025',
+                  'MAKE Nissan   MILEAGE 23,972', 'Certificate Number   Fee', 'IN: 0719800733   $10.00'])
+        scan(store, os.path.join(tmp, 'r'), log=lambda *a: None)
+        e = store.events()[0]
+        self.assertEqual((e['kind'], e['date'], e['cost'], e['odometer'], e['expires']), ('inspection', '2024-10', 10.0, 23972, '2025-10-31'))
+        store.save_event({'id': e['id'], 'expires': '2025-11-30'})
+        from autodash.scan import fill_from_text
+        self.assertEqual(fill_from_text(store), 0)
+        self.assertEqual(store.event(e['id'])['expires'], '2025-11-30')
+        store.close()
 
     @unittest.skipUnless(__import__('autodash.scan').scan.ocr_available(), 'tesseract and pdftoppm are not installed')
     def test_photo_upload(self):

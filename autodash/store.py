@@ -361,6 +361,10 @@ class Store:
                 self.db.commit()
         return self.document(did, text=False)
 
+    def documents_text(self):
+        """Every document that has text (its own, or found by OCR)."""
+        return self._rows("SELECT id, text FROM documents WHERE length(trim(COALESCE(text,''))) >= 20")
+
     def ocr_todo(self):
         """Documents that may be scans and haven't been through OCR yet (the caller checks the file type)."""
         return self._rows("SELECT id, path FROM documents WHERE ocr IS NULL AND missing=0 AND length(trim(COALESCE(text,''))) < 20 "
