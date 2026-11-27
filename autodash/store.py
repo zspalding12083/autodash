@@ -52,11 +52,11 @@ CREATE TABLE IF NOT EXISTS vehicles(
 CREATE TABLE IF NOT EXISTS documents(
   id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, vehicle_id INTEGER, kind TEXT, date TEXT, title TEXT,
   size INTEGER, mtime REAL, pages INTEGER, text TEXT, missing INTEGER DEFAULT 0, filed INTEGER DEFAULT 0,
-  ocr INTEGER, rotate TEXT);
+  ocr INTEGER, rotate TEXT, guessed INTEGER);
 CREATE TABLE IF NOT EXISTS events(
   id INTEGER PRIMARY KEY, vehicle_id INTEGER, kind TEXT NOT NULL, date TEXT, expires TEXT, odometer INTEGER,
   vendor TEXT, title TEXT, items TEXT, cost REAL, gallons REAL, partial INTEGER DEFAULT 0, result TEXT, notes TEXT, doc_id INTEGER,
-  needs_review INTEGER DEFAULT 0, created TEXT);
+  needs_review INTEGER DEFAULT 0, created TEXT, guessed TEXT);
 CREATE INDEX IF NOT EXISTS ev_vehicle ON events(vehicle_id);
 CREATE INDEX IF NOT EXISTS ev_doc ON events(doc_id);
 CREATE TABLE IF NOT EXISTS event_docs(event_id INTEGER NOT NULL, doc_id INTEGER NOT NULL, PRIMARY KEY(event_id, doc_id));
@@ -119,8 +119,10 @@ class Store:
                 self.db.execute('ALTER TABLE events ADD COLUMN gallons REAL')
             if 'partial' not in have:
                 self.db.execute('ALTER TABLE events ADD COLUMN partial INTEGER DEFAULT 0')
+            if 'guessed' not in have:   # the fields read from a document's text, which a re-read may correct
+                self.db.execute('ALTER TABLE events ADD COLUMN guessed TEXT')
             have = {r['name'] for r in self.db.execute('PRAGMA table_info(documents)')}
-            for col, typ in (('ocr', 'INTEGER'), ('rotate', 'TEXT')):
+            for col, typ in (('ocr', 'INTEGER'), ('rotate', 'TEXT'), ('guessed', 'INTEGER')):
                 if col not in have:
                     self.db.execute(f'ALTER TABLE documents ADD COLUMN {col} {typ}')
             self.db.commit()
@@ -217,8 +219,17 @@ class Store:
                 self.db.execute('DELETE FROM event_docs WHERE event_id=? AND doc_id=?', (eid, did))
             self.db.commit()
 
-    def save_event(self, data):
+    def save_event(self, data, guessed=None, person=False):
+        """Add or change a record. `guessed` (a list of fields) replaces which of its fields were read from
+        a document's text; `person` means a person entered `data`, so those fields are theirs from now on
+        and no re-read changes them."""
         e = _clean(EVENT_FIELDS, data)
+        if guessed is not None:
+            e['guessed'] = json.dumps(sorted(set(guessed))) if guessed else None
+        elif person and data.get('id'):
+            old = self.event(data['id'])
+            g = set(json.loads((old or {}).get('guessed') or '[]')) - set(data)
+            e['guessed'] = json.dumps(sorted(g)) if g else None
         if 'kind' in e and e['kind'] not in KINDS:
             raise ValidationError('kind must be one of ' + ', '.join(KINDS))
         if e.get('vehicle_id') and not self.vehicle(e['vehicle_id']):
@@ -332,7 +343,7 @@ class Store:
     def upsert_document(self, d):
         """Add or refresh one document by its path. Returns (id, is_new)."""
         old = self.document_by_path(d['path'])
-        cols = ('path', 'vehicle_id', 'kind', 'date', 'title', 'size', 'mtime', 'pages', 'text', 'missing', 'ocr', 'rotate')
+        cols = ('path', 'vehicle_id', 'kind', 'date', 'title', 'size', 'mtime', 'pages', 'text', 'missing', 'ocr', 'rotate', 'guessed')
         vals = {k: d.get(k) for k in cols}   # a changed file is read (and OCR'd) again: ocr and rotate start over
         vals['missing'] = 0
         with self.lock:
@@ -363,7 +374,7 @@ class Store:
 
     def documents_text(self):
         """Every document that has text (its own, or found by OCR)."""
-        return self._rows("SELECT id, text FROM documents WHERE length(trim(COALESCE(text,''))) >= 20")
+        return self._rows("SELECT id, path, kind, date, filed, guessed, text FROM documents WHERE length(trim(COALESCE(text,''))) >= 20")
 
     def ocr_todo(self):
         """Documents that may be scans and haven't been through OCR yet (the caller checks the file type)."""
@@ -378,10 +389,11 @@ class Store:
             self.db.commit()
 
     def guess_document(self, did, date=None, kind=None):
-        """A date and kind found in a document's text, for a document no one has filed by hand."""
+        """A date and kind found in a document's text, for a document no one has filed by hand. A date
+        from its name stays; one read from its text before is read again."""
         with self.lock:
-            self.db.execute('UPDATE documents SET date=COALESCE(date, ?), kind=COALESCE(?, kind) WHERE id=? AND filed=0',
-                            (date, kind, did))
+            self.db.execute('UPDATE documents SET date=CASE WHEN date IS NULL OR guessed=1 THEN ? ELSE date END, '
+                            'kind=COALESCE(?, kind), guessed=1 WHERE id=? AND filed=0', (date, kind, did))
             self.db.commit()
 
     def rotate_document(self, did, by=90):

@@ -324,7 +324,7 @@ def make_handler(store, records_dir, title='Auto Records', allow_hosts=(), resca
                 store.link_doc(ident, int(body['doc_id']), bool(body.get('on', True)))
                 return self._send(200, store.event(ident))
             if what == 'events':
-                return self._send(200, store.save_event({**body, 'id': ident or body.get('id')}))
+                return self._send(200, store.save_event({**body, 'id': ident or body.get('id')}, person=True))
             if what == 'trips':
                 return self._send(200, store.save_trip({**body, 'id': ident or body.get('id')}))
             if what == 'documents' and ident and rest[1:] == ['rotate']:

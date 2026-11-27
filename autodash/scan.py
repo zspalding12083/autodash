@@ -18,6 +18,7 @@ tesseract is installed (see ocr_pending), which also finds pages scanned sideway
 
 import calendar
 import difflib
+import json
 import os
 import re
 import shutil
@@ -331,8 +332,9 @@ TEXT_RULES = [
     (r'\btires?\b|alignment|mount (?:and|&) balance|tread', 'service', 'Tires'),
     (r'\bbrakes?\b|rotors?\b|brake pads?', 'service', 'Brakes'),
     (r'registration (?:renewal|fee|certificate|expires)|vehicle registration|renew(?:al)? notice', 'registration', 'Registration'),
-    (r'insurance|policy (?:number|period)|premium|declarations|coverage', 'insurance', 'Insurance'),
-    (r'lien (?:release|holder)|\bloan\b|finance charge|amount financed|payoff', 'loan', 'Financing'),
+    (r'insurance (?:company|policy|card|id)|policy (?:number|period)|premium|declarations|policyholder', 'insurance', 'Insurance'),
+    (r'lien (?:release|holder)|\bloan\b|finance charge|amount financed|payoff|credit application', 'loan', 'Financing'),
+    (r'extended (?:warranty|service)|service contract|contract obligor|coverage term', 'warranty', 'Warranty / protection'),
     (r'certificate of title', 'title', 'Title'),
     (r'gallons|unleaded|price ?/ ?gal|\bpump\b', 'fuel', 'Fuel'),
     (r'\btolls?\b|e-?z ?pass|parking', 'tolls', 'Tolls & parking'),
@@ -347,11 +349,16 @@ TEXT_RULES = [
 def classify_text(text):
     """(kind, title) a document's text points to, or None."""
     low = text.lower()
+    scores = [(len(re.findall(rx, low)), kind, title) for rx, kind, title in TEXT_RULES]
     best, score = None, 0
-    for rx, kind, title in TEXT_RULES:
-        n = len(re.findall(rx, low))
+    for n, kind, title in scores:
         if n > score:
             best, score = (kind, title), n
+    if best == ('service', 'Service'):   # "invoice" all over an oil-change receipt: the oil change says more
+        specific = [(n, k, t) for n, k, t in scores if k == 'service' and t != 'Service' and n]
+        if specific:
+            n, k, t = max(specific, key=lambda x: x[0])
+            best = (k, t)
     return best
 
 
@@ -359,16 +366,27 @@ def labeled_date(text):
     """A date the text names as the document's own ("Date:", "Invoice Date", "Inspection Date"), not
     any date in it (a vehicle history report is full of other people's dates)."""
     for m in re.finditer(r'(?i)\b(?:invoice|service|inspection|repair|order|transaction|purchase|sale|issue|effective|print)?\s*date\s*[:\-]?\s*', text):
-        d = text_date(text[m.end():m.end() + 30])
+        if re.search(r'(?i)(?:contract|birth|due|expiration|prod\.?|production|deliv\.?|delivery|in-?serv)\s*$', text[max(0, m.start() - 15):m.start() + len(m[0].split('ate')[0]) - 1]):
+            continue
+        d = _date_near(text, m.end())
         if d:
             return d
     return None
 
 
+def _date_near(text, pos, future=False):
+    """A whole date starting within a few words of pos (one cut short at a window's edge doesn't count)."""
+    window = text[pos:pos + 60]
+    first = re.search(r'\d{1,4}[/-]\d|[A-Za-z]{3}[a-z]*\.? \d{1,2},? \d{4}', window)
+    if not first or first.start() > 25:
+        return None
+    return text_date(window[first.start():], future=future)
+
+
 def text_expires(text):
     """The expiration date a sticker, registration or policy gives ("Expiration Date: 04/30/2027")."""
     for m in re.finditer(r'(?i)(?:expiration|expires|expiry|exp\.|valid\s+(?:until|thru|through))\s*(?:date|on)?\s*[:\-]?\s*', text):
-        d = text_date(text[m.end():m.end() + 30], future=True)
+        d = _date_near(text, m.end(), future=True)
         if d:
             return d
     return None
@@ -405,16 +423,12 @@ def learn_from_text(store, doc, text):
     filed by hand, the cost and mileage of its records, and a record (waiting in Needs review) for a
     document that has none, such as a photo of a receipt called IMG_4419.jpg."""
     cost, miles = guess_amounts(text)
-    when = doc['date'] or labeled_date(text) or text_date(text)
-    # the text says what it is only when the name said nothing (img1.jpg, not 6_hour_course_cert.pdf)
-    found = classify_text(text) if classify(os.path.basename(doc['path']))[0] == ('other', 'Document') else None
-    kind, title = found or (doc['kind'], None)
-    if not doc.get('filed'):
-        store.guess_document(doc['id'], date=when, kind=kind)
+    when, kind, title = _doc_guess(store, doc, text)
     evs = [e for e in store.events() if doc['id'] in e['docs']]
     for e in evs:
-        _fill_event(store, e, doc['id'], text)
-    if evs or not found or kind not in EVENT_KINDS:
+        if e['doc_id'] == doc['id']:
+            _fill_event(store, e, text)
+    if evs or not title or kind not in EVENT_KINDS:
         return
     same = _same_event(store, doc['vehicle_id'], kind, title, when)   # the second page of the same receipt
     if same:
@@ -423,45 +437,68 @@ def learn_from_text(store, doc, text):
         if upd:
             store.save_event({'id': same['id'], **upd})
     else:
-        store.save_event({'vehicle_id': doc['vehicle_id'], 'kind': kind, 'date': when, 'title': title, 'cost': cost,
-                          'odometer': miles, 'doc_id': doc['id'], 'needs_review': 1})
+        vals = {'kind': kind, 'title': title, 'date': when, 'cost': cost, 'odometer': miles}
+        store.save_event({'vehicle_id': doc['vehicle_id'], **vals, 'doc_id': doc['id'], 'needs_review': 1},
+                         guessed=[k for k, v in vals.items() if v is not None])   # all of it from the text
+
+
+def _doc_guess(store, doc, text):
+    """(date, kind, title-or-None) a document's text gives it, also kept on the document when no one
+    has filed it by hand. The kind only when its name said nothing (img1.jpg, not course_cert.pdf)."""
+    when = (doc['date'] if not doc.get('guessed') else None) or labeled_date(text) or text_date(text)
+    found = classify_text(text) if classify(os.path.basename(doc['path']))[0] == ('other', 'Document') else None
+    kind, title = found or (doc['kind'], None)
+    if not doc.get('filed') and (when != doc['date'] or kind != doc['kind']):
+        store.guess_document(doc['id'], date=when, kind=kind)
+    return when, kind, title
 
 
 EXPIRING = {'inspection', 'registration', 'insurance', 'warranty'}
 
 
-def _fill_event(store, e, doc_id, text):
-    """Fill the blanks of a record waiting in Needs review from one of its documents' text: the cost
-    and mileage (from its main document only: an accident's papers include a rental car's mileage),
-    a date the text names as its own, and an expiry for a sticker, registration or policy. Nothing
-    already entered is changed. True if anything was filled."""
-    if not e.get('needs_review') or not text:
+def _fill_event(store, e, text):
+    """Read a record waiting in Needs review from its main document's text (not its other papers: an
+    accident's include a rental car's mileage): the cost, mileage, a date the text names as its own,
+    an expiry for a sticker, registration or policy, and for a record made from the text alone, its
+    kind. Blanks are filled; a field read from text before is read again, so a better reading corrects
+    it, even to nothing; anything a person entered is never changed. True if anything changed."""
+    if not e.get('needs_review') or not text or not e.get('doc_id'):
         return False
-    main = e['doc_id'] == doc_id
-    cost, miles = guess_amounts(text) if main else (None, None)
-    if cost and any(x['doc_id'] == doc_id and x['id'] < e['id'] for x in store.events()):
+    guessed = set(json.loads(e.get('guessed') or '[]'))
+    cost, miles = guess_amounts(text)
+    if cost and any(x['doc_id'] == e['doc_id'] and x['id'] < e['id'] for x in store.events()):
         cost = None   # one receipt for an inspection and an oil change: its total is on the first record only
     history = re.search(r'(?i)vehicle history report|carfax|autocheck', text[:2000])   # the dates are of its past
-    found = (('cost', cost), ('odometer', miles), ('date', None if history else labeled_date(text)),
-             ('expires', text_expires(text) if e['kind'] in EXPIRING else None))
-    upd = {k: v for k, v in found if v and e.get(k) is None}
+    found = {'cost': cost, 'odometer': miles, 'date': None if history else labeled_date(text),
+             'expires': text_expires(text) if e['kind'] in EXPIRING and e['title'] != 'Plates turned in' else None}
+    if 'kind' in guessed:
+        found['kind'], found['title'] = classify_text(text) or (None, None)
+        found['date'] = found['date'] or text_date(text)
+    upd = {}
+    for k, v in found.items():
+        if v is not None and e.get(k) is None:
+            upd[k] = v
+            guessed.add(k)
+        elif k in guessed and v != e.get(k) and not (v is None and k in ('kind', 'title')):
+            upd[k] = v
+            if v is None:
+                guessed.discard(k)
     if upd:
-        store.save_event({'id': e['id'], **upd})
+        store.save_event({'id': e['id'], **upd}, guessed=guessed)
     return bool(upd)
 
 
 def fill_from_text(store):
-    """Fill the blanks of every record waiting in Needs review from the text of its documents (PDFs
-    with text, and scans already read by OCR). Cheap: run after every scan. Returns how many changed."""
-    texts = {d['id']: d['text'] for d in store.documents_text()}
-    n = 0
-    for e in store.events():
-        if e.get('needs_review'):
-            for did in sorted(e['docs'], key=lambda i: i != e['doc_id']):   # its main document first
-                if texts.get(did) and _fill_event(store, e, did, texts[did]):
-                    n += 1
-                    e = store.event(e['id'])
-    return n
+    """Read every record waiting in Needs review from its document's text again (PDFs with text, and
+    scans already read by OCR), and the date and kind of documents whose text gave them. Cheap: run
+    after every scan, so better reading rules correct earlier guesses on their own. Returns how many
+    records changed."""
+    docs = {d['id']: d for d in store.documents_text()}
+    for d in docs.values():
+        if d['guessed'] and not d['filed']:
+            _doc_guess(store, d, d['text'])
+    return sum(_fill_event(store, e, docs[e['doc_id']]['text']) for e in store.events()
+               if e.get('needs_review') and e.get('doc_id') in docs)
 
 
 def jpeg_orientation(data):
@@ -509,9 +546,22 @@ def guess_amounts(text):
         found = {a.replace(',', '') for a in re.findall(r'\$\s?([\d,]+\.\d{2})', text)}
         if len(found) == 1:
             cost = float(found.pop())
-    m = re.search(r'(?i)(?:odometer|mileage|miles\s+in|milage)\s*(?:in)?\s*[:#]?\s*([\d,]{3,7})', text)
-    if m:
+    for m in re.finditer(r'(?i)(?:odometer|mileage|miles\s+in|milage)\s*(?:in)?\s*[:#]?\s*([\d,]{3,7})', text):
+        # "Maximum Existing Mileage 50,000", "50,000 miles or less": a contract's limit, not a reading
+        if re.search(r'(?i)max|limit|up to|existing|under', text[max(0, m.start() - 25):m.start()]) or \
+                re.match(r'(?i)\s*(?:miles)?\s*or (?:less|fewer)', text[m.end():m.end() + 20]):
+            continue
         miles = int(m[1].replace(',', ''))
+        break
+    if miles is None:
+        # a shop receipt's table: MILES IN | MILES OUT headings, then 66736 | 66739 further on
+        h = re.search(r'(?i)miles\s*in', text)
+        if h:
+            for p in re.finditer(r'(?<![\d,])(?=(\d[\d,]{2,8})\s*[|\]\[]?\s*(\d[\d,]{2,8})(?![\d,/]))', text[h.end():h.end() + 400]):
+                a, b = int(p[1].replace(',', '')), int(p[2].replace(',', ''))
+                if a >= 100 and 0 <= b - a <= 100:
+                    miles = a
+                    break
     return cost, miles
 
 
@@ -599,9 +649,10 @@ def scan(store, root, extract=True, log=print):
                     if title == 'Plates turned in' and vid and (store.vehicle(vid) or {}).get('status') == 'owned':
                         # plates go back when a car is gone; the date is when, if the name gives one
                         store.save_vehicle({'id': vid, 'status': 'other', **({'disposed': when} if when else {})})
+                    c = cost if kind == kinds[0][0] else None
                     store.save_event({'vehicle_id': vid, 'kind': kind, 'date': when, 'title': title,
-                                      'cost': cost if kind == kinds[0][0] else None, 'odometer': miles,
-                                      'doc_id': did, 'needs_review': 1})
+                                      'cost': c, 'odometer': miles, 'doc_id': did, 'needs_review': 1},
+                                     guessed=[k for k, v in (('cost', c), ('odometer', miles)) if v])
                     counts['events'] += 1
     store.mark_missing(present)
     _fill_vehicle_dates(store)

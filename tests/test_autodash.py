@@ -210,6 +210,16 @@ class Ocr(unittest.TestCase):
         from autodash.scan import labeled_date
         self.assertIsNone(labeled_date('Crushed Title Brand Issued - 118,102 miles - 08/02/2018'))   # a history report's entry
         self.assertEqual(labeled_date('Invoice Date: 09/18/2026  Next due 03/18/2027'), '2026-09-18')
+        # the wrong guesses seen on real records
+        self.assertEqual(labeled_date('Contract Date: 04/29/2025 VIN 5N1AZ Date Amount Financed Paid: 08/25/2025'), '2025-08-25')
+        self.assertEqual(guess_amounts('VEHICLE ID MILES IN [MILES OUT] DATE/TIME IN | INVOICE NO. 403 UNION RD '
+                                       '5N1AZ2BS5RC102986 66736 | 66739 | 11/27/26 09:30')[1], 66736)   # a shop's table
+        self.assertEqual(guess_amounts('(New Vehicle Terms Only, Maximum Existing Mileage 50,000)'), (None, None))
+        self.assertEqual(guess_amounts('Vehicles with 50,000 miles or less. Mileage: 45,888'), (None, 45888))
+        self.assertEqual(classify_text('INVOICE NO. 66739 INVOICE Replace synthetic engine oil and filter. PERFORM OIL CHANGE '
+                                       'WITH 0W20 SYNTHETIC OIL. INVOICE CUSTOMER COPY. Labor $67.90 invoice'), ('service', 'Oil change'))
+        self.assertEqual(classify_text('CREDIT APPLICATION. WYNN\'S EXTENDED warranty coverage coverage coverage. '
+                                       'Contract Obligor. Coverage Term'), ('warranty', 'Warranty / protection'))
         self.assertEqual(guess_amounts('Fee\nIN: 0719800733   $10.00)\nMILEAGE   23,972'), (10.0, 23972))   # one amount: the fee
         self.assertEqual(guess_amounts('Parts $45.00  Labor $67.90'), (None, None))                        # several, no total: unknown
         exif = (b'Exif\0\0' + b'MM\0\x2a\0\0\0\x08' + b'\0\x01' + b'\x01\x12\0\x03\0\0\0\x01\0\x06\0\0' + b'\0\0\0\0')
@@ -235,10 +245,16 @@ class Ocr(unittest.TestCase):
         scan(store, os.path.join(tmp, 'r'), log=lambda *a: None)
         both = sorted((x['kind'], x['cost'], x['odometer']) for x in store.events() if x['date'] == '2024-09-23')
         self.assertEqual(both, [('inspection', None, 25100), ('service', 179.17, 25100)])
-        store.save_event({'id': e['id'], 'expires': '2025-11-30'})
         from autodash.scan import fill_from_text
+        # a wrong guess from older rules is read again and corrected on its own
+        store.save_event({'id': e['id'], 'odometer': 50000}, guessed=['cost', 'odometer', 'expires'])
+        self.assertEqual(fill_from_text(store), 1)
+        self.assertEqual(store.event(e['id'])['odometer'], 23972)
+        # what a person enters (from the page) is theirs: re-reading leaves it alone
+        store.save_event({'id': e['id'], 'expires': '2025-11-30'}, person=True)
         self.assertEqual(fill_from_text(store), 0)
         self.assertEqual(store.event(e['id'])['expires'], '2025-11-30')
+        self.assertEqual(json.loads(store.event(e['id'])['guessed']), ['cost', 'odometer'])
         store.close()
 
     @unittest.skipUnless(__import__('autodash.scan').scan.ocr_available(), 'tesseract and pdftoppm are not installed')
